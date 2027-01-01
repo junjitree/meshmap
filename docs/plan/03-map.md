@@ -1,9 +1,9 @@
 # 03 Map
 
 Status: in progress. CoreScope v3.22.0 runs under Docker from
-`corescope/compose.yml`, healthy, palette applied, tiles drawing. Left: the real
-broker password (`corescope/mqtt-password`, then `scripts/render-config.sh` and
-`docker compose restart`), then the public proxy.
+`corescope/compose.yml`, healthy, palette applied, tiles drawing. Connected to
+the broker and subscribed. Left: the public proxy, and the styling gaps in the
+backlog.
 
 - CoreScope from its published image, reading the broker with the read-only
   login; optional extra `mqttSources` for a regional community feed.
