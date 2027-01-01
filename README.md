@@ -11,12 +11,13 @@ CoreScope itself runs from its published image.
 ## Privacy
 
 Nothing in this repo identifies a person or a place below city level. Observer
-positions, hostnames and credentials come from untracked files; see
-`.env.example`.
+positions, hostnames and credentials live only in untracked files on the host;
+`scripts/render-config.sh` inserts the broker password into CoreScope's config.
 
 ## Status
 
-Planning. See [docs/plan/00-index.md](docs/plan/00-index.md).
+Broker and map running, no observer yet. See
+[docs/plan/00-index.md](docs/plan/00-index.md).
 
 ## License
 

@@ -1,7 +1,6 @@
 # Secrets and per-site values never leave the machine
 .env
 *.env
-!.env.example
 secrets/
 *.local.json
 config.json
