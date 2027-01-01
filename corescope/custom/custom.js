@@ -2,12 +2,13 @@
 (function () {
   'use strict';
 
-  // One color per packet, taken in turn from a fixed palette, so neighbouring
+  // One color per packet, taken in turn from a fixed palette of equally bright
+  // hues (OKLCH lightness 0.8, chroma 0.11), so neighbouring
   // events never share one. CoreScope's own version derives the color from the
   // packet hash, which can land two events in a row on near-identical hues.
-  var PALETTE = ['#85B7EB', '#F29CC2', '#5DCAA5', '#F2D58A', '#C4B5F4', '#FF9E80', '#6ED3E8', '#A8E06B'];
-  var OUTLINE = '#0A1B2B';
-  var NO_HASH = '#8FA2B3';
+  var PALETTE = ['#71C9FA', '#E5B568', '#81D39F', '#EEA2D4', '#57D4D4', '#FDA19A', '#C8AEFA', '#B4C875'];
+  var OUTLINE = '#17191D';
+  var NO_HASH = '#9BA1A5';
   var REMEMBERED = 2000;
   var assigned = new Map();
   var next = 0;

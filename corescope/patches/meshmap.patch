@@ -18,7 +18,23 @@
    <script src="vendor/aes-ecb.js?v=__BUST__"></script>
 --- a/live.js
 +++ b/live.js
-@@ -3509,7 +3509,7 @@
+@@ -1123,12 +1123,14 @@
+     if (maxCount === 0) return;
+ 
+     const barW = cw / buckets;
+-    ctx.fillStyle = 'rgba(59, 130, 246, 0.4)';
++    ctx.fillStyle = cssVar('--accent');
++    ctx.globalAlpha = 0.5;
+     counts.forEach((c, i) => {
+       if (c === 0) return;
+       const barH = (c / maxCount) * (ch - 4);
+       ctx.fillRect(i * barW, ch - barH - 2, barW - 1, barH);
+     });
++    ctx.globalAlpha = 1;
+ 
+     // Draw playhead
+     updateTimelinePlayhead();
+@@ -3509,7 +3511,7 @@
      // each other, but not with the live drawing.
      var drawn = isReplay ? newDrawnRecord(Date.now()) : drawnPaths.get(first.hash, Date.now());
      function pulseOnce(hp) {
@@ -27,7 +43,7 @@
      }
  
      // --- Extract all unique paths from observations ---
-@@ -3740,7 +3740,7 @@
+@@ -3740,7 +3742,7 @@
            }
          }
        } else if (firstVisit) {
@@ -36,7 +52,7 @@
        }
  
        if (hopIndex < hopPositions.length - 1) {
-@@ -3757,14 +3757,21 @@
+@@ -3757,14 +3759,21 @@
            hopIndex++; nextHop();
          }, lineOpacity, rawHex, pktMeta?.hash, alreadyDrawn);
        } else {
@@ -60,7 +76,7 @@
      if (!animLayer || !nodesLayer) return;
      if (!nodeMarkers[key]) {
        const ghost = L.circleMarker(pos, {
-@@ -3781,7 +3788,7 @@
+@@ -3781,7 +3790,7 @@
  
      const marker = nodeMarkers[key];
      if (!marker) return;

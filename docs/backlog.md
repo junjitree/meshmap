@@ -18,8 +18,9 @@
 ## Styling
 
 - Upstream candidates, so the patch can shrink: the hop ring ignoring the
-  color-by-hash setting, and the live legend drawing its dots before
-  `customize-v2.js` applies `typeColors` (`custom.css` works around that one).
+  color-by-hash setting, the fixed blue of the timeline bars, and the live
+  legend drawing its dots before `customize-v2.js` applies `typeColors`
+  (`custom.css` works around that one).
 - Node dots are colored by role. The design colored them by how recently they
   were heard; CoreScope has no setting for that.
 - The styling was checked with simulated packets only, in headless Chromium at

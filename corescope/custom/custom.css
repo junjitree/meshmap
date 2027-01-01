@@ -1,14 +1,15 @@
 /* Served at /custom/custom.css and linked last, so it wins ties. */
 
-@font-face { font-family: 'Barlow'; font-weight: 400; font-display: swap; src: url('fonts/barlow-400.woff2') format('woff2'); }
-@font-face { font-family: 'Barlow'; font-weight: 500; font-display: swap; src: url('fonts/barlow-500.woff2') format('woff2'); }
-@font-face { font-family: 'Barlow'; font-weight: 600; font-display: swap; src: url('fonts/barlow-600.woff2') format('woff2'); }
-@font-face { font-family: 'Barlow'; font-weight: 700 900; font-display: swap; src: url('fonts/barlow-700.woff2') format('woff2'); }
-@font-face { font-family: 'Barlow Semi Condensed'; font-weight: 600 700; font-display: swap; src: url('fonts/barlow-semi-condensed-600.woff2') format('woff2'); }
+@font-face {
+  font-family: 'Instrument Sans';
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('fonts/instrument-sans.woff2') format('woff2');
+}
 
 /* Sea color behind tiles that have not loaded yet. */
 #liveMap.leaflet-container,
-.leaflet-container { background: #0C2238; }
+.leaflet-container { background: #131518; }
 
 /* The live legend paints its dots before the theme arrives, so read the
    theme's CSS variables instead of the color baked into the markup. */
@@ -30,12 +31,12 @@ li[data-enum='RAW_CUSTOM'] .live-dot { background: var(--type-raw_custom) !impor
 .live-feed .live-feed-item,
 .live-feed-item { font-family: var(--font); font-variant-numeric: tabular-nums; }
 
-/* Replay bar: coral for LIVE, the accent blue for the chosen range. */
+/* Replay bar: red for LIVE, the accent green for the chosen range. */
 .vcr-live-btn,
-.vcr-live-btn:hover { background: #D85A30; color: #0A1B2B; }
-.vcr-live-btn:hover { background: #E2744F; }
+.vcr-live-btn:hover { background: #E64343; color: #17191D; }
+.vcr-live-btn:hover { background: #F3625D; }
 .vcr-scope-btn.active,
-.vcr-scope-btn.active:hover { background: #85B7EB; border-color: #85B7EB; color: #0A1B2B; }
+.vcr-scope-btn.active:hover { background: #5DC879; border-color: #5DC879; color: #17191D; }
 
-.leaflet-container .leaflet-control-attribution { background: rgba(10, 27, 43, 0.8); color: #9AAAB8; }
-.leaflet-container .leaflet-control-attribution a { color: #85B7EB; }
+.leaflet-container .leaflet-control-attribution { background: rgba(23, 25, 29, 0.8); color: #A9AEB1; }
+.leaflet-container .leaflet-control-attribution a { color: #5DC879; }

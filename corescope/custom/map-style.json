@@ -1,6 +1,6 @@
 {
   "version": 8,
-  "name": "meshmap slate",
+  "name": "meshmap charcoal",
   "sources": {
     "openmaptiles": {
       "type": "vector",
@@ -13,7 +13,7 @@
       "id": "land",
       "type": "background",
       "paint": {
-        "background-color": "#22313F"
+        "background-color": "#262B30"
       }
     },
     {
@@ -22,7 +22,7 @@
       "source": "openmaptiles",
       "source-layer": "water",
       "paint": {
-        "fill-color": "#0C2238"
+        "fill-color": "#131518"
       }
     },
     {
@@ -39,7 +39,7 @@
         "ocean"
       ],
       "paint": {
-        "line-color": "#3F5264",
+        "line-color": "#464C53",
         "line-width": 1
       }
     },
@@ -68,7 +68,7 @@
         "line-join": "round"
       },
       "paint": {
-        "line-color": "#293A4A",
+        "line-color": "#30353B",
         "line-width": [
           "interpolate",
           [
@@ -113,7 +113,7 @@
         "line-join": "round"
       },
       "paint": {
-        "line-color": "#2E4152",
+        "line-color": "#373D44",
         "line-width": [
           "interpolate",
           [
@@ -171,8 +171,8 @@
         "text-padding": 12
       },
       "paint": {
-        "text-color": "#6B7A88",
-        "text-halo-color": "#0A1B2B",
+        "text-color": "#7A8086",
+        "text-halo-color": "#17191D",
         "text-halo-width": 1.2
       }
     },
@@ -216,8 +216,8 @@
         "text-letter-spacing": 0.12
       },
       "paint": {
-        "text-color": "#8FA2B3",
-        "text-halo-color": "#0A1B2B",
+        "text-color": "#9BA1A5",
+        "text-halo-color": "#17191D",
         "text-halo-width": 1.2
       }
     },
@@ -261,8 +261,8 @@
         "text-letter-spacing": 0.12
       },
       "paint": {
-        "text-color": "#9AAAB8",
-        "text-halo-color": "#0A1B2B",
+        "text-color": "#A9AEB1",
+        "text-halo-color": "#17191D",
         "text-halo-width": 1.2
       }
     }

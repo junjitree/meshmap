@@ -10,7 +10,7 @@
   "mapDefaults": { "center": [10.31, 123.94], "zoom": 12 },
   "map": {
     "tiles": {
-      "darkDefault": "custom-slate",
+      "darkDefault": "custom-charcoal",
       "lightDefault": "openfreemap-positron",
       "providers": {
         "carto": { "enabled": false, "key": "", "domain": "" },
@@ -18,8 +18,8 @@
       },
       "custom": [
         {
-          "id": "slate",
-          "label": "Slate",
+          "id": "charcoal",
+          "label": "Charcoal",
           "type": "dark",
           "category": "street",
           "format": "vector",

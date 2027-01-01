@@ -6,9 +6,9 @@ the broker and subscribed. Left: the public proxy.
 
 - CoreScope from its published image, reading the broker with the read-only
   login; optional extra `mqttSources` for a regional community feed.
-- `theme.json`: dark slate-blue palette, Barlow and Barlow Semi Condensed,
-  yellow-to-red "last heard" colors; role colors and packet-type colors in the
-  same palette.
+- `theme.json`: neutral charcoal surfaces, green accent, amber and red, set in
+  Instrument Sans; role and packet-type colors are equally bright hues, so no
+  type stands out over another.
 - Map defaults centered on the city; regions for the local IATA code.
 - `locationPrivacy` on if the map is public.
 - Tiles come from OpenFreeMap, which needs no key. CARTO would need one, and
