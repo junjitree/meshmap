@@ -20,7 +20,7 @@ CoreScope (GPL-3.0), so it can stay MIT. CoreScope is used only as a second
 opinion to compare results with.
 
 **In version one:** live map with per-packet colors, hop rings and fading lines;
-node dots by role shape and last-heard color; packet list; legend; rewind,
+node dots by role shape and color; packet list; legend; rewind,
 pause, speed and range; phone layout; optional color by packet type.
 
 **Left out:** message text and channel decryption, node detail pages, statistics

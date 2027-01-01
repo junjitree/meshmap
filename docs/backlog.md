@@ -39,7 +39,7 @@
 
 ## Our own map
 
-- In a replay, node colors and the "nodes this hour" count still describe now,
+- In a replay, which nodes are faded and the "nodes this hour" count still describe now,
   not the time on screen. Only the latest time each node was heard is stored;
   doing better means working it out from the stored packets.
 

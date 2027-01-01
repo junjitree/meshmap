@@ -7,10 +7,11 @@ approved design and the charcoal look already in `corescope/`.
 
 - MapLibre GL with the existing `map-style.json`, served from this project.
 - A canvas over the map for lines, moving dots and rings.
-- Lines are solid between known hops. Across an unknown or ambiguous hop the
-  line is dashed, and the packet list names the gap.
+- Lines and node colors follow CoreScope's rules: solid for a path, gray dashes
+  through a hop that cannot be identified, faint dashes for the part of a trace
+  not reached yet. The packet list names each gap.
 - Lines stop at the last repeater, never at an observer.
-- Dots: shape by role, color by last heard.
+- Dots: shape and color by role, faded when not heard for long.
 - Rewind bar with a traffic chart. Live and replayed packets use the same
   drawing code.
 - Works at phone width, and with reduced motion shows routes without animation.

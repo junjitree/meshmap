@@ -21,12 +21,17 @@ export const TYPES = {
 const PALETTE = ['#71c9fa', '#e5b568', '#81d39f', '#eea2d4', '#57d4d4', '#fda19a', '#c8aefa', '#b4c875'];
 
 const HOUR = 60 * 60 * 1000;
-const AGES = [
-  [HOUR, '#fac775', 'Within the hour'],
-  [6 * HOUR, '#ef9f27', 'Within 6 hours'],
-  [24 * HOUR, '#d85a30', 'Within a day'],
-  [Infinity, '#a32d2d', 'Longer ago'],
-];
+// Color, how long a node may be quiet before it fades, and its name. Repeaters
+// and room servers stay put and advertise less often, so they get longer.
+const ROLES = {
+  repeater: ['#ebaa2d', 72 * HOUR, 'Repeater'],
+  companion: ['#67b5e1', 24 * HOUR, 'Companion'],
+  room: ['#5dc879', 72 * HOUR, 'Room server'],
+  sensor: ['#fda19a', 24 * HOUR, 'Sensor'],
+  unknown: ['#9ba1a5', 24 * HOUR, 'Unknown'],
+};
+export const QUIET_OPACITY = 0.35;
+export const GAP_COLOR = '#94a3b8';
 
 const BRIGHT = '#f4f6f7';
 const FADED = '#7f868c';
@@ -37,7 +42,8 @@ let byType = false;
 
 export const nextColor = () => PALETTE[next++ % PALETTE.length];
 export const colorOf = (packet) => (byType ? TYPES[packet.type][1] : packet.color);
-export const ageColor = (age) => AGES.find(([limit]) => age < limit)[1];
+export const roleColor = (role) => ROLES[role][0];
+export const isQuiet = (role, age) => age >= ROLES[role][1];
 export const ringColor = (role) => (role === 'repeater' ? BRIGHT : FADED);
 
 const polygon = (sides, radius, turn) =>
@@ -78,9 +84,10 @@ function drawing(width, attributes) {
 }
 
 export const dot = (color) => drawing(12, { d: 'M5 0A5 5 0 1 1 -5 0A5 5 0 1 1 5 0Z', fill: color });
-const shape = (role, fill) => drawing(20, { d: marker(role), fill, stroke: ringColor(role), 'stroke-width': 1.8 });
-const line = (width, opacity, dash) =>
-  drawing(28, { d: 'M-13 0H13', stroke: PALETTE[0], 'stroke-width': width, opacity, 'stroke-dasharray': dash });
+const shape = (role, opacity = 1) =>
+  drawing(20, { d: marker(role), fill: roleColor(role), stroke: ringColor(role), 'stroke-width': 1.8, opacity });
+const line = (stroke, width, opacity, dash) =>
+  drawing(28, { d: 'M-13 0H13', stroke, 'stroke-width': width, opacity, 'stroke-dasharray': dash });
 
 function item(icon, name, detail) {
   const li = document.createElement('li');
@@ -139,20 +146,20 @@ export function buildKey(panel, onColorChange) {
     heading,
     colorChoice(onColorChange),
     ...section('Lines', [
-      item(line(3, 1, 'none'), 'Solid', 'a hop that happened'),
-      item(line(1.5, 0.6, 'none'), 'Thin', 'a hop still planned'),
-      item(line(3, 1, '5 5'), 'Dashed', 'an unidentified repeater in between'),
+      item(line(PALETTE[0], 2, 1, 'none'), 'Solid', 'the path of a packet'),
+      item(line(GAP_COLOR, 1.5, 0.8, '4 4'), 'Gray dashes', 'through a repeater that cannot be identified'),
+      item(line(PALETTE[0], 2, 0.5, '5 5'), 'Faint dashes', 'the part of a trace still to come'),
     ]),
     ...section('Nodes', [
-      item(shape('repeater', AGES[0][1]), 'Repeater'),
-      item(shape('companion', AGES[0][1]), 'Companion'),
-      item(shape('room', AGES[0][1]), 'Room server'),
-      item(shape('sensor', AGES[0][1]), 'Sensor'),
+      ...Object.keys(ROLES)
+        .filter((role) => role !== 'unknown')
+        .map((role) => item(shape(role), ROLES[role][2])),
+      item(
+        shape('repeater', QUIET_OPACITY),
+        'Faded',
+        `not heard for ${ROLES.repeater[1] / HOUR} hours, or ${ROLES.companion[1] / HOUR} for a companion or sensor`,
+      ),
     ]),
-    ...section(
-      'Last heard',
-      AGES.map(([, color, label]) => item(dot(color), label)),
-    ),
     ...section(
       'Packet types',
       Object.values(TYPES).map(([name, color, detail]) => item(dot(color), name, detail)),

@@ -1,19 +1,30 @@
 // The map, and everything drawn over it: nodes, and packets crossing hops.
 
 import * as maplibregl from '/vendor/maplibre-gl-6.23.1/maplibre-gl.mjs';
-import { ageColor, colorOf, marker, ringColor } from '/key.js';
+import { GAP_COLOR, QUIET_OPACITY, colorOf, isQuiet, marker, ringColor, roleColor } from '/key.js';
 
-const HOP_MS = 750;
-const FADE_MS = 280;
+const HOP_MS = 660;
+const FADE_MS = 420;
 const RING_MS = 750;
 const LABEL_MS = 2200;
-const LABEL_PX = 16;
+const LABEL_PX = 14;
 // How long a hop stays drawn for people who ask for less motion.
 const STILL_MS = 3000;
 const PICK_PX = 16;
 const NAME_ZOOM = 13;
 const MAX_HOPS = 2000;
-const MIN_DASH_PX = 6;
+
+// How each kind of line looks. `glow` is a wide, faint copy underneath.
+const LINES = {
+  path: { width: 2, opacity: 0.8, dash: [], glow: true },
+  gap: { width: 1.5, opacity: 0.3, dash: [4, 6], color: GAP_COLOR },
+  // The rest of a trace appears at once, and stays a while.
+  ahead: { width: 2, opacity: 0.25, dash: [6, 8], lasts: 10000 },
+};
+const GLOW_PX = 6;
+const GLOW_OPACITY = 0.2;
+const DOT_PX = 3.5;
+const GAP_DOT_PX = 3;
 
 const shapes = new Map();
 const shapeOf = (role) => {
@@ -84,32 +95,53 @@ export class LiveMap {
   play(packet, reception) {
     packet.reached ??= new Map();
     packet.drawn ??= new Set();
-    let from = null;
-    reception.hops.forEach((hop, index) => {
-      const node = hop.kind === 'node' ? this.nodes.get(hop.key) : null;
-      if (!node || node.lat === null) return;
-      const taken = index < reception.done;
-      if (from === null) {
-        if (taken && !packet.reached.has(hop.key)) this.reach(packet, hop.key, this.time);
-      } else {
-        const id = `${from.key}${hop.key}${taken}`;
-        if (!packet.drawn.has(id) && this.hops.length < MAX_HOPS) {
-          packet.drawn.add(id);
-          const start = this.still.matches ? this.time : Math.max(this.time, from.at);
-          const gap = index - from.index > 1;
-          this.hops.push({ packet, from: from.key, to: hop.key, start, taken, gap });
-          if (taken && !packet.reached.has(hop.key)) this.reach(packet, hop.key, start + HOP_MS);
-          else from = { ...from, at: start };
-        }
+    const points = this.points(reception);
+    const isAhead = (point) => reception.route === 'trace' && point.index >= reception.done;
+    points.forEach((to, i) => {
+      if (!i) {
+        if (!isAhead(to)) this.reach(packet, to, this.time);
+        return;
       }
-      const planned = (from?.at ?? this.time) + (from ? HOP_MS : 0);
-      from = { key: hop.key, index, at: packet.reached.get(hop.key) ?? planned };
+      const from = points[i - 1];
+      const kind = isAhead(to) ? 'ahead' : from.ghost || to.ghost ? 'gap' : 'path';
+      const start = Math.max(this.time, packet.reached.get(from.key) ?? 0);
+      const id = `${from.key}>${to.key}>${kind}`;
+      if (!packet.drawn.has(id) && this.hops.length < MAX_HOPS) {
+        packet.drawn.add(id);
+        this.hops.push({ packet, from, to, kind, start: this.still.matches ? this.time : start });
+      }
+      if (kind !== 'ahead') this.reach(packet, to, start + HOP_MS);
     });
   }
 
-  reach(packet, key, at) {
-    packet.reached.set(key, at);
-    this.rings.push({ packet, key, at });
+  // Where the hops are. One that cannot be identified is spaced evenly between
+  // the known ones around it, or left out if it has none on one side.
+  points({ hops }) {
+    const points = [];
+    hops.forEach((hop, index) => {
+      const node = hop.kind === 'node' ? this.nodes.get(hop.key) : null;
+      if (!node || node.lat === null) return;
+      const to = { key: hop.key, lat: node.lat, lon: node.lon, index };
+      const from = points.at(-1);
+      for (let i = from ? from.index + 1 : index; i < index; i += 1) {
+        const part = (i - from.index) / (index - from.index);
+        points.push({
+          key: `${from.key}>${hop.key}>${i}`,
+          lat: from.lat + (to.lat - from.lat) * part,
+          lon: from.lon + (to.lon - from.lon) * part,
+          index: i,
+          ghost: true,
+        });
+      }
+      points.push(to);
+    });
+    return points;
+  }
+
+  reach(packet, point, at) {
+    if (packet.reached.has(point.key)) return;
+    packet.reached.set(point.key, at);
+    if (!point.ghost) this.rings.push({ packet, key: point.key, at });
   }
 
   place(node) {
@@ -126,7 +158,7 @@ export class LiveMap {
     for (const [key, node] of this.nodes) {
       if (node.lat !== null) placed.set(key, this.place(node));
     }
-    const dots = this.drawHops(c, placed);
+    const dots = this.drawHops(c);
     this.drawRings(c, placed);
     this.drawNodes(c, placed);
     for (const [x, y, radius, color] of dots) {
@@ -142,32 +174,46 @@ export class LiveMap {
   }
 
   // Returns the moving dots, which go on top of the nodes.
-  drawHops(c, placed) {
+  drawHops(c) {
     const { time } = this;
     const still = this.still.matches;
-    const lasts = still ? STILL_MS : HOP_MS + FADE_MS;
-    this.hops = this.hops.filter((hop) => time < hop.start + lasts);
     const dots = [];
+    const lasts = ({ kind }) => LINES[kind].lasts ?? (still ? STILL_MS : HOP_MS + FADE_MS);
+    this.hops = this.hops.filter((hop) => time < hop.start + lasts(hop));
     c.lineCap = 'round';
     for (const hop of this.hops) {
-      const [a, b] = [placed.get(hop.from), placed.get(hop.to)];
-      if (time < hop.start || !a || !b) continue;
-      const progress = still ? 1 : Math.min(1, (time - hop.start) / HOP_MS);
-      const fading = still ? 0 : Math.max(0, (time - hop.start - HOP_MS) / FADE_MS);
+      if (time < hop.start) continue;
+      const style = LINES[hop.kind];
+      const moving = !still && !style.lasts;
+      const progress = moving ? Math.min(1, (time - hop.start) / HOP_MS) : 1;
+      const fading = moving ? Math.max(0, (time - hop.start - HOP_MS) / FADE_MS) : 0;
+      const [a, b] = [this.place(hop.from), this.place(hop.to)];
       const x = a.x + (b.x - a.x) * progress;
       const y = a.y + (b.y - a.y) * progress;
-      const color = colorOf(hop.packet);
-      c.globalAlpha = (hop.taken ? 0.95 : 0.55) * (1 - fading);
+      const color = style.color ?? colorOf(hop.packet);
+      const opacity = style.opacity * (1 - fading);
       c.strokeStyle = color;
-      c.lineWidth = hop.taken ? 3 : 1.5;
-      c.setLineDash(hop.gap ? [MIN_DASH_PX, MIN_DASH_PX + c.lineWidth] : []);
       c.beginPath();
       c.moveTo(a.x, a.y);
       c.lineTo(x, y);
+      if (style.glow) {
+        c.globalAlpha = opacity * GLOW_OPACITY;
+        c.lineWidth = GLOW_PX;
+        c.stroke();
+      }
+      c.globalAlpha = opacity;
+      c.lineWidth = style.width;
+      c.setLineDash(style.dash);
       c.stroke();
-      if (progress < 1) dots.push([x, y, hop.taken ? 6 : 4, color]);
+      c.setLineDash([]);
+      if (hop.to.ghost && progress === 1) {
+        c.fillStyle = color;
+        c.beginPath();
+        c.arc(x, y, GAP_DOT_PX, 0, 2 * Math.PI);
+        c.fill();
+      }
+      if (progress < 1) dots.push([x, y, DOT_PX, color]);
     }
-    c.setLineDash([]);
     c.globalAlpha = 1;
     return dots;
   }
@@ -198,7 +244,8 @@ export class LiveMap {
       const node = this.nodes.get(key);
       c.save();
       c.translate(at.x, at.y);
-      c.fillStyle = ageColor(now - node.heard_at);
+      c.globalAlpha = isQuiet(node.role, now - node.heard_at) ? QUIET_OPACITY : 1;
+      c.fillStyle = roleColor(node.role);
       c.strokeStyle = ringColor(node.role);
       c.fill(shapeOf(node.role));
       c.stroke(shapeOf(node.role));
@@ -221,10 +268,11 @@ export class LiveMap {
       if (!name || !(hit || all)) continue;
       const x = at.x + 12;
       const right = x + c.measureText(name).width;
-      // Nodes can share a spot, so move up past any name already there.
+      // Nodes can be close together, so take the nearest free line, trying
+      // above and below in turn.
       let y = at.y - 8;
       const covered = (other) => x < other.right && right > other.x && Math.abs(y - other.y) < LABEL_PX;
-      while (used.some(covered)) y -= LABEL_PX;
+      for (let n = 1; used.some(covered); n += 1) y += (n % 2 ? -n : n) * LABEL_PX;
       used.push({ x, right, y });
       c.strokeText(name, x, y);
       c.fillText(name, x, y);
