@@ -4,7 +4,7 @@
 - [02 Observer](02-observer.md): a listen-only observer publishing to the
   broker.
 - [03 Map](03-map.md): CoreScope against the broker, restyled, behind a proxy.
-- [04 Decoder](04-decoder.md): raw packet bytes to typed packets, in Rust.
+- 04 Decoder: raw packet bytes to typed packets, in Rust. Done.
 - [05 Server](05-server.md): broker to database to live feed.
 - [06 Page](06-page.md): the map, packet list, legend and rewind bar.
 - [07 Switch](07-switch.md): run beside CoreScope, compare, then replace it.

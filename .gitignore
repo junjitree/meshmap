@@ -15,3 +15,6 @@ mosquitto/log/
 mosquitto/passwd
 corescope/mqtt-password
 corescope/data/
+
+# Rust
+target/

@@ -8,6 +8,9 @@ restyled, fed over MQTT by one or more listen-only observers. This repo holds
 only our own files: compose, config templates, theme, broker and proxy config.
 CoreScope itself runs from its published image.
 
+A smaller map of our own, in Rust, is being built to replace it. So far it can
+decode packets; CoreScope keeps running until the two agree on real traffic.
+
 ## Privacy
 
 Nothing in this repo identifies a person or a place below city level. Observer
