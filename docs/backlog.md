@@ -36,3 +36,8 @@
   (`removeSelfFromPath` in MeshCore's `Mesh.cpp`). Floods are the opposite: they
   collect hashes, so they show every hop up to where they were heard. Traces
   carry their whole route in the payload.
+
+## Considered and declined
+
+- Porting CoreScope to Rust. A port carries over the features nobody asked for
+  and stays GPL-3.0. Phases 04 to 07 write a small map of our own instead.
