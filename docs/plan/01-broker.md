@@ -10,5 +10,5 @@ access verified refused. Logins not created yet.
 - Reachable over a private network only; never exposed to the internet.
 - Password file and data directories stay out of git (`.gitignore`).
 - Create each login on the broker host, typing the password at the prompt:
-  `mosquitto_passwd /etc/mosquitto/passwd observer` (add `-c` only for the first
-  user, since it overwrites the file), then `systemctl reload mosquitto`.
+  `mosquitto_passwd /etc/mosquitto/passwd observer` (never `-c`: the file
+  already exists and `-c` wipes it), then `systemctl reload mosquitto`.
