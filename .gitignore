@@ -18,3 +18,8 @@ corescope/data/
 
 # Rust
 target/
+meshmap.toml
+mqtt-password
+*.db
+*.db-wal
+*.db-shm

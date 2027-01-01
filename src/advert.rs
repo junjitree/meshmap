@@ -24,6 +24,29 @@ pub enum Role {
     Unknown(u8),
 }
 
+impl Role {
+    /// The number MeshCore sends for a role.
+    pub fn number(self) -> u8 {
+        match self {
+            Self::Companion => 1,
+            Self::Repeater => 2,
+            Self::Room => 3,
+            Self::Sensor => 4,
+            Self::Unknown(n) => n,
+        }
+    }
+
+    pub fn from_number(number: u8) -> Self {
+        match number {
+            1 => Self::Companion,
+            2 => Self::Repeater,
+            3 => Self::Room,
+            4 => Self::Sensor,
+            other => Self::Unknown(other),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Position {
     pub lat: f64,
@@ -80,13 +103,7 @@ impl Advert {
         Ok(Self {
             public_key,
             timestamp: u32::from_le_bytes(timestamp),
-            role: match flags & 0x0F {
-                1 => Role::Companion,
-                2 => Role::Repeater,
-                3 => Role::Room,
-                4 => Role::Sensor,
-                other => Role::Unknown(other),
-            },
+            role: Role::from_number(flags & 0x0F),
             position,
             name,
         })

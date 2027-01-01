@@ -1,6 +1,8 @@
 # 05 Server
 
-Status: not started. Needs no hardware; simulated packets are enough.
+Status: built and working with simulated packets. Left to do: a container and
+deployment, the checks at the end of this page, and a limit on open live
+streams.
 
 One program, built like a small Axum service with a bundled SQLite.
 

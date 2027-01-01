@@ -1,6 +1,6 @@
 # 06 Page
 
-Status: not started. Needs no hardware.
+Status: first version built, waiting for the look to be approved.
 
 One page of plain HTML, CSS and JavaScript with no build step, matching the
 approved design and the charcoal look already in `corescope/`.

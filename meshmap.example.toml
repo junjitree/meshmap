@@ -1,0 +1,15 @@
+listen = "127.0.0.1:3000"
+database = "meshmap.db"
+keep_days = 7
+
+[broker]
+host = "127.0.0.1"
+port = 1883
+# Leave this out for a broker that takes anyone.
+login = { username = "meshmap", password_file = "mqtt-password" }
+
+[map]
+title = "Cebu Mesh"
+lat = 10.31
+lon = 123.94
+zoom = 11

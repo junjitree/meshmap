@@ -8,8 +8,22 @@ restyled, fed over MQTT by one or more listen-only observers. This repo holds
 only our own files: compose, config templates, theme, broker and proxy config.
 CoreScope itself runs from its published image.
 
-A smaller map of our own, in Rust, is being built to replace it. So far it can
-decode packets; CoreScope keeps running until the two agree on real traffic.
+A smaller map of our own, in Rust, is being built to replace it. CoreScope keeps
+running until the two agree on real traffic.
+
+## Running our own map
+
+It needs an MQTT broker that observers publish to. Copy `meshmap.example.toml`
+to `meshmap.toml`, edit it, and run `cargo run --release`.
+
+To try it without a radio, point `simulate` at a broker that accepts anyone, and
+leave `login` out of the config:
+
+```bash
+cargo run --release --example simulate history meshmap.db 24
+cargo run --release
+cargo run --release --example simulate live 127.0.0.1:1883
+```
 
 ## Privacy
 
@@ -24,9 +38,10 @@ Broker and map running, no observer yet. See
 
 ## License
 
-MIT, for our own files. Two parts carry their own license:
+MIT, for our own files. Some parts carry their own license:
 
 - `corescope/patches/` changes CoreScope's code, so it is GPL-3.0 like
   CoreScope, which is otherwise not included here.
-- `corescope/custom/fonts/` holds Instrument Sans, under the SIL Open Font
-  License.
+- `corescope/custom/fonts/` and `web/fonts/` hold Instrument Sans, under the SIL
+  Open Font License.
+- `web/vendor/` holds MapLibre GL JS, under the BSD 3-Clause License.

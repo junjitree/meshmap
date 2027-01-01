@@ -37,6 +37,12 @@
   collect hashes, so they show every hop up to where they were heard. Traces
   carry their whole route in the payload.
 
+## Our own map
+
+- In a replay, node colors and the "nodes this hour" count still describe now,
+  not the time on screen. Only the latest time each node was heard is stored;
+  doing better means working it out from the stored packets.
+
 ## Considered and declined
 
 - Porting CoreScope to Rust. A port carries over the features nobody asked for

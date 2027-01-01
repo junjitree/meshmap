@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="robots" content="noindex" />
+    <title>Mesh map</title>
+    <link rel="icon" href="/icon.svg" />
+    <link rel="stylesheet" href="/vendor/maplibre-gl-6.23.1/maplibre-gl.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <main id="stage">
+      <div id="map"></div>
+      <canvas id="overlay" aria-hidden="true"></canvas>
+      <header id="summary">
+        <h1 id="title">Mesh map</h1>
+        <p id="stats"></p>
+      </header>
+      <div id="tip" role="status" hidden></div>
+      <p id="notice" role="status" hidden></p>
+    </main>
+
+    <aside id="side">
+      <div id="tabs" role="tablist" aria-label="Side panel">
+        <button type="button" role="tab" id="tab-feed" aria-controls="feed" aria-selected="true">Packets</button>
+        <button type="button" role="tab" id="tab-key" aria-controls="key" aria-selected="false" tabindex="-1">
+          Key
+        </button>
+      </div>
+      <section id="feed" role="tabpanel" aria-labelledby="tab-feed" tabindex="0">
+        <p class="empty">Waiting for packets…</p>
+        <ol id="feed-list"></ol>
+      </section>
+      <section id="key" role="tabpanel" aria-labelledby="tab-key" tabindex="0" hidden></section>
+    </aside>
+
+    <footer id="bar">
+      <div class="buttons">
+        <button type="button" id="back" aria-label="Back 5 minutes" title="Back 5 minutes">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10L1 8zM15 3v10L8 8z" /></svg>
+        </button>
+        <button type="button" id="pause" aria-label="Pause" title="Pause">
+          <svg viewBox="0 0 16 16" aria-hidden="true" class="when-playing"><path d="M4 3h3v10H4zM9 3h3v10H9z" /></svg>
+          <svg viewBox="0 0 16 16" aria-hidden="true" class="when-paused"><path d="M4 2.5v11l9-5.5z" /></svg>
+        </button>
+        <button type="button" id="live" aria-pressed="true">LIVE</button>
+        <button type="button" id="speed" title="Replay speed" disabled>1×</button>
+      </div>
+      <div id="ranges" role="group" aria-label="Time shown">
+        <button type="button" data-hours="1" aria-pressed="true">1h</button>
+        <button type="button" data-hours="6" aria-pressed="false">6h</button>
+        <button type="button" data-hours="12" aria-pressed="false">12h</button>
+        <button type="button" data-hours="24" aria-pressed="false">24h</button>
+      </div>
+      <div id="timeline">
+        <canvas id="activity" aria-hidden="true"></canvas>
+        <div id="playhead" aria-hidden="true"></div>
+        <input type="range" id="seek" min="0" max="1000" value="1000" aria-label="Go to a time" />
+      </div>
+      <output id="clock"></output>
+    </footer>
+  </body>
+</html>

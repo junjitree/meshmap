@@ -98,6 +98,9 @@ impl PayloadType {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Packet {
     pub id: PacketId,
+    /// The same for every copy and every step of one packet. This is `id`,
+    /// except for a trace, whose `id` changes at each hop.
+    pub event: PacketId,
     pub payload_type: PayloadType,
     pub route: Route,
     /// Set for adverts only, and only once the signature has been checked.
@@ -211,6 +214,7 @@ impl Packet {
         };
         Ok(Self {
             id: packet_id(type_bits, path_len, payload),
+            event: short_hash(&[&[type_bits], payload]),
             payload_type,
             route,
             advert,
@@ -237,13 +241,19 @@ fn trace_route(payload: &[u8], path_len: u8) -> Result<Route, DecodeError> {
 
 /// `Packet::calculatePacketHash` in MeshCore.
 fn packet_id(type_bits: u8, path_len: u8, payload: &[u8]) -> PacketId {
-    let mut sha = Sha256::new();
-    sha.update([type_bits]);
-    if PayloadType::from_bits(type_bits) == PayloadType::Trace {
-        // The firmware hashes its 16-bit field, on little-endian chips.
-        sha.update(u16::from(path_len).to_le_bytes());
+    // The firmware hashes its 16-bit field, on little-endian chips.
+    let progress = u16::from(path_len).to_le_bytes();
+    match PayloadType::from_bits(type_bits) {
+        PayloadType::Trace => short_hash(&[&[type_bits], &progress, payload]),
+        _ => short_hash(&[&[type_bits], payload]),
     }
-    sha.update(payload);
+}
+
+fn short_hash(parts: &[&[u8]]) -> PacketId {
+    let mut sha = Sha256::new();
+    for part in parts {
+        sha.update(part);
+    }
     let digest = sha.finalize();
     let mut id = [0; 8];
     id.copy_from_slice(&digest[..8]);
@@ -346,6 +356,23 @@ mod tests {
         assert_eq!(near.id, far.id);
         assert_ne!(near.id, other.id);
         assert_ne!(near.id, other_type.id);
+    }
+
+    #[test]
+    fn steps_of_a_trace_are_one_event() {
+        let body = [1, 2, 3, 4, 5, 6, 7, 8, 0, 0xA1, 0xB2];
+        let step = |readings: &[u8]| {
+            let head = [header(9, DIRECT), readings.len() as u8];
+            Packet::decode(&[&head, readings, &body].concat()).unwrap()
+        };
+        let (first, second) = (step(&[20]), step(&[20, 24]));
+        assert_ne!(first.id, second.id);
+        assert_eq!(first.event, second.event);
+        // printf '\x09\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x00\xa1\xb2' | sha256sum
+        assert_eq!(
+            first.id,
+            PacketId([0x2B, 0x04, 0x0F, 0x9B, 0x01, 0xAA, 0x6D, 0xB7])
+        );
     }
 
     #[test]
