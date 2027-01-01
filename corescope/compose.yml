@@ -1,0 +1,21 @@
+# Runs on the broker host. Host networking: the ingestor reaches Mosquitto on
+# 127.0.0.1 and the server listens on port 3000 for the reverse proxy.
+services:
+  corescope:
+    image: ghcr.io/kpa-clawbot/corescope:v3.22.0
+    container_name: corescope
+    restart: unless-stopped
+    network_mode: host
+    stop_grace_period: 30s
+    volumes:
+      - ./data:/app/data
+    environment:
+      - DISABLE_MOSQUITTO=true
+      - DISABLE_CADDY=true
+      - RUN_AS_UID=1000
+      - CORESCOPE_URL=${CORESCOPE_URL:-}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

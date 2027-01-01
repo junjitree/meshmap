@@ -1,0 +1,43 @@
+{
+  "port": 3000,
+  "apiKey": "",
+  "branding": {
+    "siteName": "Cebu Mesh",
+    "tagline": "Live MeshCore traffic over Metro Cebu"
+  },
+  "defaultRegion": "CEB",
+  "regions": { "CEB": "Cebu, PH" },
+  "mapDefaults": { "center": [10.32, 123.94], "zoom": 11 },
+  "map": {
+    "tiles": {
+      "darkDefault": "openfreemap-dark",
+      "lightDefault": "openfreemap-positron",
+      "providers": {
+        "carto": { "enabled": false, "key": "", "domain": "" },
+        "openfreemap": { "enabled": true }
+      }
+    }
+  },
+  "mqttSources": [
+    {
+      "name": "home",
+      "broker": "mqtt://127.0.0.1:1883",
+      "username": "corescope",
+      "password": "",
+      "clientId": "corescope-home",
+      "topics": ["meshcore/#"]
+    }
+  ],
+  "channelKeys": { "Public": "8b3387e9c5cdea6ac9e5edbaa115cd72" },
+  "hashChannels": [],
+  "pathTrust": { "minHashBytesForMapping": 2 },
+  "retention": { "nodeDays": 14, "observerDays": 30, "packetDays": 30 },
+  "packetStore": {
+    "maxMemoryMB": 512,
+    "estimatedPacketBytes": 450,
+    "retentionHours": 168,
+    "hotStartupHours": 24
+  },
+  "liveMap": { "propagationBufferMs": 5000 },
+  "customizer": { "disabledTabs": ["branding", "geofilter", "export"] }
+}
