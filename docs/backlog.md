@@ -31,3 +31,8 @@
 - On the first start with an empty data directory the server exits once with "no
   such table: transmissions": it opens the database before the ingestor has
   created it. Supervisor restarts it and it stays up.
+- An overheard direct packet shows only the hops still ahead of it. Each
+  repeater drops its own hash from the path before sending the packet on
+  (`removeSelfFromPath` in MeshCore's `Mesh.cpp`). Floods are the opposite: they
+  collect hashes, so they show every hop up to where they were heard. Traces
+  carry their whole route in the payload.
