@@ -2,8 +2,7 @@
 
 Status: in progress. CoreScope v3.22.0 runs under Docker from
 `corescope/compose.yml`, healthy, palette applied, tiles drawing. Connected to
-the broker and subscribed. Left: the public proxy, and the styling gaps in the
-backlog.
+the broker and subscribed. Left: the public proxy.
 
 - CoreScope from its published image, reading the broker with the read-only
   login; optional extra `mqttSources` for a regional community feed.
@@ -21,5 +20,6 @@ backlog.
   network. If home is offline the map is too, but so is the observer, so nothing
   is lost.
 - `/#/live?embed=1` for a nav-free full-screen view.
-- Fonts: CoreScope's `font` key sets the stack; loading the webfont may need a
-  small CSS injection at the proxy.
+- Styling beyond `theme.json` is a layer on the pinned image:
+  `corescope/custom/` (fonts, CSS, palette, map style) and `corescope/patches/`.
+  After a version bump, rebuild and look at the live page.

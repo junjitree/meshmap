@@ -1,0 +1,71 @@
+--- a/index.html
++++ b/index.html
+@@ -77,6 +77,7 @@
+     crossorigin="anonymous">
+   <link rel="stylesheet" href="vendor/MarkerCluster.css?v=__BUST__">
+   <link rel="stylesheet" href="vendor/MarkerCluster.Default.css?v=__BUST__">
++  <link rel="stylesheet" href="custom/custom.css?v=__BUST__">
+   <script src="vendor/leaflet-1.9.4/leaflet.js"
+     integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+     crossorigin="anonymous"></script>
+@@ -232,6 +233,7 @@
+   <script src="packet-filter.js?v=__BUST__"></script>
+   <script src="filter-ux.js?v=__BUST__"></script>
+   <script src="hash-color.js?v=__BUST__"></script>
++  <script src="custom/custom.js?v=__BUST__"></script>
+   <script src="prefix-reserved.js?v=__BUST__"></script>
+   <script src="packet-helpers.js?v=__BUST__"></script>
+   <script src="vendor/aes-ecb.js?v=__BUST__"></script>
+--- a/live.js
++++ b/live.js
+@@ -3509,7 +3509,7 @@
+     // each other, but not with the live drawing.
+     var drawn = isReplay ? newDrawnRecord(Date.now()) : drawnPaths.get(first.hash, Date.now());
+     function pulseOnce(hp) {
+-      if (!drawn || claimNode(drawn, hp)) pulseNode(hp.key, hp.pos, typeName);
++      if (!drawn || claimNode(drawn, hp)) pulseNode(hp.key, hp.pos, typeName, first.hash);
+     }
+ 
+     // --- Extract all unique paths from observations ---
+@@ -3740,7 +3740,7 @@
+           }
+         }
+       } else if (firstVisit) {
+-        pulseNode(hp.key, hp.pos, typeName);
++        pulseNode(hp.key, hp.pos, typeName, pktMeta?.hash);
+       }
+ 
+       if (hopIndex < hopPositions.length - 1) {
+@@ -3757,14 +3757,21 @@
+           hopIndex++; nextHop();
+         }, lineOpacity, rawHex, pktMeta?.hash, alreadyDrawn);
+       } else {
+-        if (!isGhost && firstVisit) pulseNode(hp.key, hp.pos, typeName);
++        if (!isGhost && firstVisit) pulseNode(hp.key, hp.pos, typeName, pktMeta?.hash);
+         hopIndex++; nextHop();
+       }
+     }
+     nextHop();
+   }
+ 
+-  function pulseNode(key, pos, typeName) {
++  // The ring takes its packet's color when packets are colored by hash, so it
++  // matches the line that reached the node.
++  function ringColor(typeName, hash) {
++    if (colorByHash && hash && window.HashColor) return HashColor.hashToHsl(hash, _liveTheme());
++    return TYPE_COLORS[typeName] || '#6b7280';
++  }
++
++  function pulseNode(key, pos, typeName, hash) {
+     if (!animLayer || !nodesLayer) return;
+     if (!nodeMarkers[key]) {
+       const ghost = L.circleMarker(pos, {
+@@ -3781,7 +3788,7 @@
+ 
+     const marker = nodeMarkers[key];
+     if (!marker) return;
+-    const color = TYPE_COLORS[typeName] || '#6b7280';
++    const color = ringColor(typeName, hash);
+ 
+     const baseColor = marker._baseColor || '#6b7280';
+     const baseSize = marker._baseSize || 14;

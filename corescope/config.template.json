@@ -7,15 +7,27 @@
   },
   "defaultRegion": "CEB",
   "regions": { "CEB": "Cebu, PH" },
-  "mapDefaults": { "center": [10.32, 123.94], "zoom": 11 },
+  "mapDefaults": { "center": [10.31, 123.94], "zoom": 12 },
   "map": {
     "tiles": {
-      "darkDefault": "openfreemap-dark",
+      "darkDefault": "custom-slate",
       "lightDefault": "openfreemap-positron",
       "providers": {
         "carto": { "enabled": false, "key": "", "domain": "" },
         "openfreemap": { "enabled": true }
-      }
+      },
+      "custom": [
+        {
+          "id": "slate",
+          "label": "Slate",
+          "type": "dark",
+          "category": "street",
+          "format": "vector",
+          "url": "/custom/map-style.json",
+          "attribution": "OpenFreeMap © OpenMapTiles Data from OpenStreetMap",
+          "maxZoom": 19
+        }
+      ]
     }
   },
   "mqttSources": [

@@ -1,0 +1,41 @@
+/* Served at /custom/custom.css and linked last, so it wins ties. */
+
+@font-face { font-family: 'Barlow'; font-weight: 400; font-display: swap; src: url('fonts/barlow-400.woff2') format('woff2'); }
+@font-face { font-family: 'Barlow'; font-weight: 500; font-display: swap; src: url('fonts/barlow-500.woff2') format('woff2'); }
+@font-face { font-family: 'Barlow'; font-weight: 600; font-display: swap; src: url('fonts/barlow-600.woff2') format('woff2'); }
+@font-face { font-family: 'Barlow'; font-weight: 700 900; font-display: swap; src: url('fonts/barlow-700.woff2') format('woff2'); }
+@font-face { font-family: 'Barlow Semi Condensed'; font-weight: 600 700; font-display: swap; src: url('fonts/barlow-semi-condensed-600.woff2') format('woff2'); }
+
+/* Sea color behind tiles that have not loaded yet. */
+#liveMap.leaflet-container,
+.leaflet-container { background: #0C2238; }
+
+/* The live legend paints its dots before the theme arrives, so read the
+   theme's CSS variables instead of the color baked into the markup. */
+li[data-enum='ADVERT'] .live-dot { background: var(--type-advert) !important; }
+li[data-enum='GRP_TXT'] .live-dot { background: var(--type-grp_txt) !important; }
+li[data-enum='TXT_MSG'] .live-dot { background: var(--type-txt_msg) !important; }
+li[data-enum='ACK'] .live-dot { background: var(--type-ack) !important; }
+li[data-enum='REQ'] .live-dot { background: var(--type-req) !important; }
+li[data-enum='RESPONSE'] .live-dot { background: var(--type-response) !important; }
+li[data-enum='TRACE'] .live-dot { background: var(--type-trace) !important; }
+li[data-enum='PATH'] .live-dot { background: var(--type-path) !important; }
+li[data-enum='ANON_REQ'] .live-dot { background: var(--type-anon_req) !important; }
+li[data-enum='GRP_DATA'] .live-dot { background: var(--type-grp_data) !important; }
+li[data-enum='MULTIPART'] .live-dot { background: var(--type-multipart) !important; }
+li[data-enum='CONTROL'] .live-dot { background: var(--type-control) !important; }
+li[data-enum='RAW_CUSTOM'] .live-dot { background: var(--type-raw_custom) !important; }
+
+/* Packet list in the page font; its numbers still line up. */
+.live-feed .live-feed-item,
+.live-feed-item { font-family: var(--font); font-variant-numeric: tabular-nums; }
+
+/* Replay bar: coral for LIVE, the accent blue for the chosen range. */
+.vcr-live-btn,
+.vcr-live-btn:hover { background: #D85A30; color: #0A1B2B; }
+.vcr-live-btn:hover { background: #E2744F; }
+.vcr-scope-btn.active,
+.vcr-scope-btn.active:hover { background: #85B7EB; border-color: #85B7EB; color: #0A1B2B; }
+
+.leaflet-container .leaflet-control-attribution { background: rgba(10, 27, 43, 0.8); color: #9AAAB8; }
+.leaflet-container .leaflet-control-attribution a { color: #85B7EB; }

@@ -21,4 +21,8 @@ Broker and map running, no observer yet. See
 
 ## License
 
-MIT, for the files in this repo. CoreScope is GPL-3.0 and is not included here.
+MIT, for our own files. Two parts carry their own license:
+
+- `corescope/patches/` changes CoreScope's code, so it is GPL-3.0 like
+  CoreScope, which is otherwise not included here.
+- `corescope/custom/fonts/` holds Barlow, under the SIL Open Font License.

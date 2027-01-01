@@ -2,7 +2,8 @@
 # 127.0.0.1 and the server listens on port 3000 for the reverse proxy.
 services:
   corescope:
-    image: ghcr.io/kpa-clawbot/corescope:v3.22.0
+    build: .
+    image: meshmap-corescope
     container_name: corescope
     restart: unless-stopped
     network_mode: host
