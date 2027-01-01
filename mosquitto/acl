@@ -1,0 +1,8 @@
+# Observers publish packets as meshcore/<IATA>/<observer key>/packets,
+# plus status on sibling topics. They may publish, never read.
+user observer
+topic write meshcore/#
+
+# The map only reads.
+user corescope
+topic read meshcore/#
