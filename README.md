@@ -1,0 +1,23 @@
+# meshmap
+
+A live map of a MeshCore LoRa mesh: nodes on a map, and every packet an observer
+hears animated hop by hop along the repeaters that carried it.
+
+It is a deployment of [CoreScope](https://github.com/Kpa-clawbot/CoreScope),
+restyled, fed over MQTT by one or more listen-only observers. This repo holds
+only our own files: compose, config templates, theme, broker and proxy config.
+CoreScope itself runs from its published image.
+
+## Privacy
+
+Nothing in this repo identifies a person or a place below city level. Observer
+positions, hostnames and credentials come from untracked files; see
+`.env.example`.
+
+## Status
+
+Planning. See [docs/plan/00-index.md](docs/plan/00-index.md).
+
+## License
+
+MIT, for the files in this repo. CoreScope is GPL-3.0 and is not included here.

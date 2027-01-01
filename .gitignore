@@ -1,0 +1,16 @@
+# Secrets and per-site values never leave the machine
+.env
+*.env
+!.env.example
+secrets/
+*.local.json
+config.json
+theme.local.json
+
+# Runtime data
+data/
+*.db
+*.db-*
+mosquitto/data/
+mosquitto/log/
+mosquitto/passwd
