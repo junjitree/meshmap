@@ -23,7 +23,7 @@ const LINES = {
 };
 const GLOW_PX = 6;
 const GLOW_OPACITY = 0.2;
-const DOT_PX = 3.5;
+const DOT_PX = 4.75;
 const GAP_DOT_PX = 3;
 
 const shapes = new Map();
