@@ -40,3 +40,25 @@ li[data-enum='RAW_CUSTOM'] .live-dot { background: var(--type-raw_custom) !impor
 
 .leaflet-container .leaflet-control-attribution { background: rgba(23, 25, 29, 0.8); color: #A9AEB1; }
 .leaflet-container .leaflet-control-attribution a { color: #5DC879; }
+
+/* Rewind and pause are emoji characters, which many systems draw as colored
+   squares. Hide the character and draw a plain icon in the text color. Play and
+   pause are told apart by the label CoreScope keeps on the button. */
+#vcrRewindBtn,
+#vcrPauseBtn { font-size: 0; }
+#vcrRewindBtn::before,
+#vcrPauseBtn::before {
+  content: '';
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+  background: currentColor;
+  -webkit-mask: var(--icon) center / contain no-repeat;
+  mask: var(--icon) center / contain no-repeat;
+}
+#vcrRewindBtn { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 3v10L1 8zM15 3v10L8 8z'/%3E%3C/svg%3E"); }
+#vcrPauseBtn[aria-label='Pause'] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 3h3v10H4zM9 3h3v10H9z'/%3E%3C/svg%3E"); }
+#vcrPauseBtn[aria-label='Play'] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 2.5v11l9-5.5z'/%3E%3C/svg%3E"); }
+.vcr-mode { font-variant-emoji: text; }
+.vcr-bar button { font-family: var(--font); }
