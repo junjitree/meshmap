@@ -28,10 +28,11 @@ const HOUR = 60 * 60 * 1000;
 const ROLES = {
   repeater: ['#ebaa2d', 72 * HOUR, 'Repeater'],
   companion: ['#67b5e1', 24 * HOUR, 'Companion'],
-  room: ['#5dc879', 72 * HOUR, 'Room server'],
+  room: ['#5dc879', 72 * HOUR, 'Room'],
   sensor: ['#fda19a', 24 * HOUR, 'Sensor'],
   unknown: ['#9ba1a5', 24 * HOUR, 'Unknown'],
 };
+const KNOWN_ROLES = Object.keys(ROLES).filter((role) => role !== 'unknown');
 export const QUIET_OPACITY = 0.35;
 export const GAP_COLOR = '#94a3b8';
 
@@ -112,22 +113,23 @@ function item(icon, name, detail) {
   return li;
 }
 
-// A kind of node, with a box to show or hide it on the map.
-function roleItem(role, onChange) {
-  const li = item(shape(role), ROLES[role][2]);
-  const label = document.createElement('label');
-  const box = document.createElement('input');
-  box.type = 'checkbox';
-  box.checked = !hidden.has(role);
-  box.addEventListener('change', () => {
-    if (box.checked) hidden.delete(role);
-    else hidden.add(role);
-    remember(HIDDEN, [...hidden]);
-    onChange();
+// A button for each kind of node, to show or hide it on the map.
+export function buildRoles(row, onChange) {
+  const buttons = KNOWN_ROLES.map((role) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.append(shape(role), ROLES[role][2]);
+    const mark = () => button.setAttribute('aria-pressed', !hidden.has(role));
+    mark();
+    button.addEventListener('click', () => {
+      if (!hidden.delete(role)) hidden.add(role);
+      remember(HIDDEN, [...hidden]);
+      mark();
+      onChange();
+    });
+    return button;
   });
-  label.append(...li.childNodes, box);
-  li.append(label);
-  return li;
+  row.append(...buttons);
 }
 
 function section(title, items, note) {
@@ -169,7 +171,7 @@ function colorChoice(onChange) {
   return group;
 }
 
-// `onChange` is called when the map has to be drawn in another way.
+// `onChange` is called when the colors change.
 export function buildKey(panel, onChange) {
   const heading = document.createElement('h2');
   heading.textContent = 'Color packets by';
@@ -181,21 +183,25 @@ export function buildKey(panel, onChange) {
       item(line(GAP_COLOR, 1.5, 0.8, '4 4'), 'Gray dashes', 'through a repeater that cannot be identified'),
       item(line(PALETTE[0], 2, 0.5, '5 5'), 'Faint dashes', 'the part of a trace still to come'),
     ]),
-    ...section(
-      'Nodes',
-      [
-        ...Object.keys(ROLES)
-          .filter((role) => role !== 'unknown')
-          .map((role) => roleItem(role, onChange)),
-        item(
-          shape('repeater', QUIET_OPACITY),
-          'Faded',
-          `not heard for ${ROLES.repeater[1] / HOUR} hours, or ${ROLES.companion[1] / HOUR} for a companion or sensor`,
-        ),
-      ],
-      'Untick a kind to hide it on the map. Packets still show.',
-    ),
+    ...section('Nodes', [
+      ...KNOWN_ROLES.map((role) => item(shape(role), ROLES[role][2])),
+      item(
+        shape('repeater', QUIET_OPACITY),
+        'Faded',
+        `not heard for ${ROLES.repeater[1] / HOUR} hours, or ${ROLES.companion[1] / HOUR} for a companion or sensor`,
+      ),
+    ]),
     ...section('Names', [item(quote(), 'In quotes', 'who a message says it is from, which nothing proves')]),
+    ...section(
+      'Sounds',
+      [
+        ['High', 'advert'],
+        ['Middle', 'message or data on a channel'],
+        ['Low', 'direct message'],
+        ['Short and quiet', 'anything else'],
+      ].map(([name, detail]) => item('♪', name, detail)),
+      'Each hop plays a piano note, one higher than the last. Turn it on beside the speed button.',
+    ),
     ...section(
       'Packet types',
       Object.values(TYPES).map(([name, color, detail]) => item(dot(color), name, detail)),

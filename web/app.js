@@ -2,10 +2,11 @@
 
 import { Feed, clockTime } from '/feed.js';
 import { Filter } from '/filter.js';
-import { buildKey } from '/key.js';
+import { buildKey, buildRoles } from '/key.js';
 import { LiveMap } from '/live-map.js';
 import { Panel } from '/panel.js';
 import { Playback } from '/playback.js';
+import { Sound } from '/sound.js';
 import { Timeline } from '/timeline.js';
 
 const MINUTE = 60 * 1000;
@@ -55,6 +56,7 @@ async function start() {
     changed: () => showFiltered(filter, panel),
     turned: () => map.pad(),
   });
+  const sound = new Sound($('sound'));
   const pick = (choice) => filter.toggle(choice);
   const feed = new Feed($('feed-list'), nodes, pick);
   const map = new LiveMap({
@@ -68,7 +70,9 @@ async function start() {
     pick: (node) => pick({ node: node.key }),
     control: $('panel-control'),
     cover: () => panel.cover,
+    reached: (packet, step) => sound.hop(packet.type, step),
   });
+  buildRoles($('roles'), () => map.draw());
   buildKey($('key'), () => {
     feed.refresh();
     map.draw();

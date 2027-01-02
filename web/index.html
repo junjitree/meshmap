@@ -61,6 +61,7 @@
         />
         <ul id="results" hidden></ul>
         <div id="picks" hidden></div>
+        <div id="roles" role="group" aria-label="Show on the map"></div>
       </div>
       <section id="feed" role="tabpanel" aria-labelledby="tab-feed" tabindex="0">
         <p class="empty" id="empty">Waiting for packets…</p>
@@ -80,6 +81,14 @@
         </button>
         <button type="button" id="live" aria-pressed="true">LIVE</button>
         <button type="button" id="speed" title="Replay speed" disabled>1×</button>
+        <button type="button" id="sound">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M1 6v4h2.5L7 13V3L3.5 6z" />
+            <path class="low" d="M9.3 5.7a3.2 3.2 0 0 1 0 4.6" />
+            <path class="high" d="M11.4 3.6a6.2 6.2 0 0 1 0 8.8" />
+            <path class="off" d="m10 6 4 4m0-4-4 4" />
+          </svg>
+        </button>
       </div>
       <div id="ranges" role="group" aria-label="Time shown">
         <button type="button" data-hours="1" aria-pressed="true">1h</button>

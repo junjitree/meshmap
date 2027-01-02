@@ -24,7 +24,7 @@ node dots by role shape and color; packet list; legend; rewind,
 pause, speed and range; phone layout; optional color by packet type.
 
 **Left out:** message text, reading channels other than Public, node detail pages, statistics
-pages, user accounts, in-page theme editor, sound, heat layer, light theme. Each
+pages, user accounts, in-page theme editor, heat layer, light theme. Each
 needs a reason to come back.
 
 **The rule that matters most:** never draw a route we are not sure of. A hop

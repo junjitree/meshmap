@@ -35,8 +35,9 @@ const shapeOf = (role) => {
 export class LiveMap {
   // `pick` is called with a node that was pressed. `control` is an element to
   // put below the zoom buttons. `cover` tells how much of the map is covered.
-  constructor({ container, canvas, tip, view, nodes, now, describe, pick, control, cover }) {
-    Object.assign(this, { canvas, tip, nodes, now, describe, cover });
+  // `reached` is called when a packet on the map gets to a node.
+  constructor({ container, canvas, tip, view, nodes, now, describe, pick, control, cover, reached }) {
+    Object.assign(this, { canvas, tip, nodes, now, describe, cover, reached });
     // The keys of the nodes to stand out, or null for all alike.
     this.focus = null;
     this.context = canvas.getContext('2d');
@@ -156,7 +157,7 @@ export class LiveMap {
   reach(packet, point, at) {
     if (packet.reached.has(point.key)) return;
     packet.reached.set(point.key, at);
-    if (!point.ghost) this.rings.push({ packet, key: point.key, at });
+    if (!point.ghost) this.rings.push({ packet, key: point.key, at, step: point.index });
   }
 
   place(node) {
@@ -238,6 +239,10 @@ export class LiveMap {
     this.rings = this.rings.filter((ring) => time < ring.at + RING_MS);
     for (const ring of this.rings) {
       if (time < ring.at) continue;
+      if (!ring.told) {
+        ring.told = true;
+        this.reached(ring.packet, ring.step);
+      }
       this.hitAt.set(ring.key, time);
       const at = placed.get(ring.key);
       if (!at || this.still.matches) continue;
