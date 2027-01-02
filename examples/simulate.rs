@@ -33,12 +33,15 @@ const HOP_MILLIS: Millis = 400;
 const BETWEEN_PACKETS: u64 = 2500;
 /// People who chat on a channel, added to every mesh and placed from its
 /// center. Two share a name, as nothing stops that.
-const PEOPLE: [(&str, f64, f64); 4] = [
+const PEOPLE: [(&str, f64, f64); 5] = [
     ("Sim Ana", 0.0, 0.02),
     ("Sim Ben", 0.03, -0.01),
     ("Sim Twin", 0.0, -0.045),
     ("Sim Twin", -0.03, -0.07),
+    (NO_LOCATION, 0.02, -0.03),
 ];
+/// Leaves its location out of its adverts.
+const NO_LOCATION: &str = "Sim Nomad";
 
 /// Name, role, latitude and longitude.
 type Place = (String, String, f64, f64);
@@ -156,9 +159,12 @@ impl Sim {
         let node = &self.nodes[node];
         let key = node.key.verifying_key().to_bytes();
         let time = ((time / 1000) as u32).to_le_bytes();
-        let mut data = vec![0x90 | node.role.number()];
-        for degrees in [node.at.0, node.at.1] {
-            data.extend(((degrees * 1e6) as i32).to_le_bytes());
+        let mut data = vec![0x80 | node.role.number()];
+        if node.name != NO_LOCATION {
+            data[0] |= 0x10;
+            for degrees in [node.at.0, node.at.1] {
+                data.extend(((degrees * 1e6) as i32).to_le_bytes());
+            }
         }
         data.extend(node.name.bytes().take(32 - data.len()));
         let signature = node.key.sign(&[&key[..], &time, &data].concat());
