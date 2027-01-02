@@ -34,7 +34,8 @@ impl PublicMessage {
     pub(crate) fn decode(payload: &[u8]) -> Option<Self> {
         let (&hash, rest) = payload.split_first()?;
         let (code, encrypted) = rest.split_at_checked(MAC_SIZE)?;
-        if hash != PUBLIC_HASH || !encrypted.len().is_multiple_of(BLOCK_SIZE) {
+        let (blocks, partial) = encrypted.as_chunks::<BLOCK_SIZE>();
+        if hash != PUBLIC_HASH || !partial.is_empty() {
             return None;
         }
         let mut mac = Hmac::<Sha256>::new_from_slice(&PUBLIC_KEY).ok()?;
@@ -43,8 +44,8 @@ impl PublicMessage {
 
         let cipher = Aes128::new(&PUBLIC_KEY.into());
         let mut text = Vec::with_capacity(encrypted.len());
-        for block in encrypted.chunks_exact(BLOCK_SIZE) {
-            let mut block = aes::Block::try_from(block).ok()?;
+        for &block in blocks {
+            let mut block = aes::Block::from(block);
             cipher.decrypt_block(&mut block);
             text.extend_from_slice(&block);
         }
@@ -66,10 +67,11 @@ pub fn encrypt(key: [u8; 16], sender: &str, text: &str) -> Vec<u8> {
     plain.resize(plain.len().next_multiple_of(BLOCK_SIZE), 0);
     let cipher = Aes128::new(&key.into());
     let encrypted: Vec<u8> = plain
-        .chunks_exact(BLOCK_SIZE)
-        .flat_map(|chunk| {
-            let mut block = aes::Block::default();
-            block.copy_from_slice(chunk);
+        .as_chunks::<BLOCK_SIZE>()
+        .0
+        .iter()
+        .flat_map(|&chunk| {
+            let mut block = aes::Block::from(chunk);
             cipher.encrypt_block(&mut block);
             block
         })
