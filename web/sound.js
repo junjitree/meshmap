@@ -53,7 +53,7 @@ export class Sound {
     this.label();
     if (!this.context) this.start();
     const { context } = this;
-    this.output.gain.setTargetAtTime(LEVELS[this.level][1], context.currentTime, 0.03);
+    this.setVolume(LEVELS[this.level][1]);
     if (!this.level) {
       context.suspend();
       return;
@@ -63,6 +63,15 @@ export class Sound {
       // So that the level can be judged at once.
       .then(() => this.hop({ type: 'text' }, 0))
       .catch(console.error);
+  }
+
+  // Silences even the notes still ringing, or lets them be heard again.
+  hush(on) {
+    if (this.context) this.setVolume(on ? 0 : LEVELS[this.level][1]);
+  }
+
+  setVolume(volume) {
+    this.output.gain.setTargetAtTime(volume, this.context.currentTime, 0.03);
   }
 
   label() {

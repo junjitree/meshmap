@@ -31,6 +31,12 @@ function notice(text) {
   $('notice').hidden = !text;
 }
 
+// Whether someone is likely to be looking. A window behind others or on another
+// workspace can count as visible, so it needs the focus too. A phone shows one
+// page at a time, and may not give it the focus before the first touch.
+const TOUCH = matchMedia('(pointer: coarse)');
+const isWatched = () => !document.hidden && (TOUCH.matches || document.hasFocus());
+
 async function start() {
   const info = await api('info');
   const offset = info.now - Date.now();
@@ -85,7 +91,9 @@ async function start() {
     fanOut: recall(INSTANT) !== true,
     load: (query) => api(`packets?${query}${filter.query()}`),
     show: (reception) => {
-      if (filter.matches(reception)) map.play(feed.add(reception), reception);
+      if (!filter.matches(reception)) return;
+      const packet = feed.add(reception);
+      if (isWatched()) map.play(packet, reception);
     },
     fill: (receptions) => {
       feed.clear();
@@ -131,6 +139,14 @@ async function start() {
       timeline.setHours(Number(button.dataset.hours));
     });
   }
+
+  // Only the list and the chart go on while nobody is looking.
+  const watch = () => {
+    sound.hush(!isWatched());
+    if (!isWatched()) map.clear();
+  };
+  for (const event of ['focus', 'blur']) window.addEventListener(event, watch);
+  document.addEventListener('visibilitychange', watch);
 
   listen(playback, () => {
     feed.refresh();
