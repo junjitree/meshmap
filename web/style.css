@@ -256,7 +256,7 @@ button svg {
   margin-left: auto;
 }
 #feed-list .head > span,
-#feed-list .route > span:not(.link) {
+#feed-list .chunk > span:not(.link) {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -266,22 +266,18 @@ button svg {
   flex: none;
 }
 #feed-list .route {
-  display: flex;
-  font-size: 14px;
+  min-height: 2lh;
   margin: 2px 0 0;
-  white-space: nowrap;
+  font-size: 14px;
 }
-#feed-list .route .link {
+#feed-list .chunk {
+  display: inline-flex;
+  max-width: 100%;
+  vertical-align: top;
+}
+#feed-list .chunk .link {
   flex: none;
   white-space: pre;
-}
-#feed-list .route.open {
-  display: block;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-#feed-list .route.open > span {
-  white-space: pre-wrap;
 }
 #feed-list .route button {
   flex: none;

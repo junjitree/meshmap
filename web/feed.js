@@ -10,6 +10,10 @@ const clock = new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit', 
 export const clockTime = (time) => clock.format(time);
 
 const ROUTE_FONT = "14px 'Instrument Sans', system-ui, sans-serif";
+// Each route gets this much room, used or not, so that rows line up. The
+// style sheet reserves the same.
+const ROUTE_LINES = 2;
+const MORE_PADDING = 14;
 const ruler = document.createElement('canvas').getContext('2d');
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -88,36 +92,68 @@ export class Feed {
     return parts.join(', ');
   }
 
-  // One line. A route too long for it shows its ends, and a button for the rest.
+  // A route too long for its lines leaves out hops before the last one, and
+  // has a button to show them.
   writeRoute(element, packet) {
     const { route, hops, done } = packet.best;
     if (!hops.length) {
       element.textContent = route === 'direct' ? 'On its last hop' : 'Straight from the sender';
       return;
     }
-    const names = hops.map((hop) => this.hopName(hop));
-    const parts = names.flatMap((name, index) => {
-      if (!index) return [name];
-      return [this.link(route === 'trace' && index === done ? ' ⋯ ' : ' › '), name];
+    const last = hops.length - 1;
+    const chunks = hops.map((hop, index) => {
+      const parts = [this.hopName(hop)];
+      if (!index && route === 'direct' && !done) parts.unshift(this.link('Next: '));
+      if (index < last) parts.push(this.link(route === 'trace' && index + 1 === done ? ' ⋯ ' : ' › '));
+      return this.chunk(parts);
     });
-    if (route === 'direct' && !done) parts.unshift(this.link('Next: '));
-    element.classList.toggle('open', Boolean(packet.open));
-    ruler.font = ROUTE_FONT;
-    const text = parts.map((part) => part.textContent).join('');
-    const hidden = names.length - 2;
-    if (!packet.open && hidden > 0 && ruler.measureText(text).width > this.list.clientWidth) {
-      const more = document.createElement('button');
-      more.type = 'button';
-      more.textContent = `+${hidden}`;
-      more.setAttribute('aria-label', `Show ${plural(hidden, 'more repeater')}`);
-      more.addEventListener('click', () => {
-        packet.open = true;
-        this.render(packet);
-      });
-      const first = parts.indexOf(names[0]) + 1;
-      parts.splice(first, parts.length - first - 1, this.link(' › '), more, this.link(' › '));
+    let shown = chunks;
+    for (let hidden = 1; !packet.open && hidden < last && !this.fits(shown); hidden += 1) {
+      shown = [
+        ...chunks.slice(0, last - hidden),
+        this.chunk([this.more(packet, hidden), this.link(' › ')]),
+        chunks[last],
+      ];
     }
-    element.append(...parts);
+    element.append(...shown);
+  }
+
+  // Whether the chunks fit in the lines a route has. A line only breaks
+  // between chunks.
+  fits(chunks) {
+    const room = this.list.clientWidth;
+    ruler.font = ROUTE_FONT;
+    let lines = 1;
+    let used = 0;
+    for (const chunk of chunks) {
+      const padding = chunk.querySelector('button') ? MORE_PADDING : 0;
+      const width = Math.min(room, Math.ceil(ruler.measureText(chunk.textContent).width) + padding);
+      if (used + width > room) {
+        lines += 1;
+        used = 0;
+      }
+      used += width;
+    }
+    return lines <= ROUTE_LINES;
+  }
+
+  more(packet, hidden) {
+    const more = document.createElement('button');
+    more.type = 'button';
+    more.textContent = `+${hidden}`;
+    more.setAttribute('aria-label', `Show ${plural(hidden, 'more repeater')}`);
+    more.addEventListener('click', () => {
+      packet.open = true;
+      this.render(packet);
+    });
+    return more;
+  }
+
+  chunk(parts) {
+    const chunk = document.createElement('span');
+    chunk.className = 'chunk';
+    chunk.append(...parts);
+    return chunk;
   }
 
   link(text) {
