@@ -8,10 +8,11 @@
 //! The nodes file is a JSON list of `[name, role, lat, lon]`. Without one, the
 //! nodes are invented too.
 
-use std::collections::{HashMap, VecDeque};
+use std::cmp::Reverse;
+use std::collections::{BinaryHeap, HashMap, HashSet, VecDeque};
 use std::error::Error;
 use std::path::Path;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use std::{env, fs, thread};
 
 use ed25519_dalek::{Signer, SigningKey};
@@ -29,8 +30,19 @@ const KM_PER_DEGREE: f64 = 111.0;
 const HEARS_KM: f64 = 7.0;
 const LINK_KM: f64 = 16.0;
 const LINKS: usize = 4;
-const HOP_MILLIS: Millis = 400;
-const BETWEEN_PACKETS: u64 = 2500;
+/// How often someone sends something. Each packet takes a while to spread, so
+/// several are on their way at once.
+const BETWEEN_PACKETS: Duration = Duration::from_secs(7);
+/// Radio settings: spreading factor, bandwidth, coding rate (4/5) and preamble.
+const SPREADING: u32 = 11;
+const BANDWIDTH_HZ: f64 = 62_500.0;
+const CODING: f64 = 5.0;
+const PREAMBLE_SYMBOLS: f64 = 16.0;
+/// A repeater waits up to this many times the airtime before it passes a packet
+/// on: five times `tx_delay_factor` or `direct_tx_delay_factor`, as MeshCore's
+/// repeater sets them.
+const FLOOD_WAIT: f64 = 2.5;
+const DIRECT_WAIT: f64 = 1.5;
 /// People who chat on a channel, added to every mesh and placed from its
 /// center. Two share a name, as nothing stops that.
 const PEOPLE: [(&str, f64, f64); 5] = [
@@ -53,7 +65,8 @@ struct SimNode {
     at: (f64, f64),
 }
 
-/// A message, and how long after the packet was sent it was heard.
+/// When a message was heard, and its bytes. The time counts from when the packet
+/// was first sent, until it is put on the clock.
 type Heard = (Millis, Vec<u8>);
 
 struct Sim {
@@ -65,6 +78,16 @@ struct Sim {
 
 fn km(a: (f64, f64), b: (f64, f64)) -> f64 {
     (a.0 - b.0).hypot(a.1 - b.1) * KM_PER_DEGREE
+}
+
+/// How long a packet takes to send, by the formula in Semtech's SX1276 data
+/// sheet, for an explicit header, a checksum and low data rate optimization.
+fn airtime(bytes: usize) -> f64 {
+    let symbol = f64::from(1_u32 << SPREADING) / BANDWIDTH_HZ * 1000.0;
+    let spreading = f64::from(SPREADING);
+    let bits = 8.0 * bytes as f64 - 4.0 * spreading + 28.0 + 16.0;
+    let payload = 8.0 + (bits / (4.0 * (spreading - 2.0))).ceil().max(0.0) * CODING;
+    (PREAMBLE_SYMBOLS + 4.25 + payload) * symbol
 }
 
 impl Sim {
@@ -171,48 +194,65 @@ impl Sim {
         [&key[..], &time, &signature.to_bytes(), &data].concat()
     }
 
-    /// Floods `payload`: every repeater in range is heard passing it on.
-    fn flood(&self, from: usize, kind: u8, payload: &[u8], size: usize) -> Vec<Heard> {
-        let frame = |path: &[usize]| {
-            let length = (size as u8 - 1) << 6 | path.len() as u8;
-            let header = [kind << 2 | 1, length];
-            [&header[..], &self.hashes(path, size), payload].concat()
-        };
-        let mut heard: Vec<Heard> = self
-            .paths(from)
-            .iter()
-            .filter(|(node, path)| self.heard(**node) && path.len() * size <= 64)
-            .map(|(_, path)| (path.len() as Millis * HOP_MILLIS, frame(path)))
-            .collect();
-        if self.heard(from) {
-            heard.push((0, frame(&[])));
+    /// How long a repeater takes to pass on a packet, with a random wait of up to
+    /// `wait` times its airtime.
+    fn relay_time(&mut self, bytes: usize, wait: f64) -> Millis {
+        let airtime = airtime(bytes);
+        (airtime * (1.0 + wait * self.below(1000) as f64 / 1000.0)) as Millis
+    }
+
+    /// Floods `payload`. Every repeater passes on the first copy that gets to it,
+    /// and those in range are heard doing so.
+    fn flood(&mut self, from: usize, kind: u8, payload: &[u8], size: usize) -> Vec<Heard> {
+        let mut heard = Vec::new();
+        let mut reached = HashSet::from([from]);
+        // Copies being sent: when each ends, and its path. Soonest first.
+        let mut sending = BinaryHeap::from([Reverse((0, Vec::<usize>::new()))]);
+        while let Some(Reverse((time, path))) = sending.pop() {
+            let at = *path.last().unwrap_or(&from);
+            let header = [kind << 2 | 1, (size as u8 - 1) << 6 | path.len() as u8];
+            let raw = [&header[..], &self.hashes(&path, size), payload].concat();
+            if self.heard(at) {
+                heard.push((time, raw.clone()));
+            }
+            if (path.len() + 1) * size > 64 {
+                continue;
+            }
+            for next in self.links[at].clone() {
+                if reached.insert(next) {
+                    let end = time + self.relay_time(raw.len() + size, FLOOD_WAIT);
+                    sending.push(Reverse((end, [&path[..], &[next]].concat())));
+                }
+            }
         }
-        heard.sort();
         heard
     }
 
     /// Sends along a known route, heard from each repeater in range.
-    fn along(&self, route: &[usize], kind: u8, payload: &[u8], size: usize) -> Vec<Heard> {
+    fn along(&mut self, route: &[usize], kind: u8, payload: &[u8], size: usize) -> Vec<Heard> {
         let trace = kind == 9;
-        (0..route.len())
-            .filter(|i| self.heard(route[*i]))
-            .map(|i| {
-                let mut raw = vec![kind << 2 | 2];
-                if trace {
-                    raw.push(i as u8 + 1);
-                    raw.extend(vec![20; i + 1]);
-                    raw.extend(payload);
-                    raw.push(size as u8 - 1);
-                    raw.extend(self.hashes(route, size));
-                } else {
-                    let ahead = &route[i + 1..];
-                    raw.push((size as u8 - 1) << 6 | ahead.len() as u8);
-                    raw.extend(self.hashes(ahead, size));
-                    raw.extend(payload);
-                }
-                (i as Millis * HOP_MILLIS, raw)
-            })
-            .collect()
+        let mut heard = Vec::new();
+        let mut time = 0;
+        for (i, &at) in route.iter().enumerate() {
+            let mut raw = vec![kind << 2 | 2];
+            if trace {
+                raw.push(i as u8 + 1);
+                raw.extend(vec![20; i + 1]);
+                raw.extend(payload);
+                raw.push(size as u8 - 1);
+                raw.extend(self.hashes(route, size));
+            } else {
+                let ahead = &route[i + 1..];
+                raw.push((size as u8 - 1) << 6 | ahead.len() as u8);
+                raw.extend(self.hashes(ahead, size));
+                raw.extend(payload);
+            }
+            time += self.relay_time(raw.len(), DIRECT_WAIT);
+            if self.heard(at) {
+                heard.push((time, raw));
+            }
+        }
+        heard
     }
 
     /// Mostly on the Public channel, and some on one nobody else can read.
@@ -234,7 +274,10 @@ impl Sim {
         // Mostly two-byte hashes, and some of the older one-byte kind.
         let size = if self.below(5) == 0 { 1 } else { 2 };
         match self.below(10) {
-            0..3 => self.flood(from, 4, &self.advert(from, time), size),
+            0..3 => {
+                let advert = self.advert(from, time);
+                self.flood(from, 4, &advert, size)
+            }
             3..7 => {
                 let kind = [5, 5, 5, 2, 0, 7][self.below(6)];
                 if kind == 5 {
@@ -321,13 +364,21 @@ fn history(database: &Path, hours: i64, nodes: Vec<Place>) -> Result<(), Box<dyn
     let mut sim = Sim::new(nodes, now() as u64);
     let end = now();
     let mut time = end - hours * 60 * 60 * 1000;
+    let mut heard: Vec<Heard> = Vec::new();
     while time < end {
-        for (after, raw) in sim.packet(time) {
-            mesh.receive(&topic(), message(&raw).as_bytes(), time + after)?;
-        }
+        heard.extend(
+            sim.packet(time)
+                .into_iter()
+                .map(|(after, raw)| (time + after, raw)),
+        );
         // Busy and quiet spells, about an hour and a half apart.
         let wave = 1.2 + (time as f64 / 900_000.0).sin();
         time += (wave * 30_000.0) as Millis + sim.below(20_000) as Millis;
+    }
+    heard.retain(|(time, _)| *time < end);
+    heard.sort();
+    for (time, raw) in heard {
+        mesh.receive(&topic(), message(&raw).as_bytes(), time)?;
     }
     Ok(())
 }
@@ -345,13 +396,23 @@ fn live(host: &str, port: u16, nodes: Vec<Place>) -> Result<(), Box<dyn Error>> 
         }
     });
     let mut sim = Sim::new(nodes, now() as u64);
+    let mut waiting: BinaryHeap<Reverse<Heard>> = BinaryHeap::new();
+    let mut next = Instant::now();
     loop {
-        let mut waited = 0;
-        for (after, raw) in sim.packet(now()) {
-            thread::sleep(Duration::from_millis((after - waited) as u64));
-            waited = after;
-            client.publish(topic(), QoS::AtMostOnce, false, message(&raw))?;
+        if Instant::now() >= next {
+            next += BETWEEN_PACKETS;
+            let time = now();
+            let heard = sim.packet(time).into_iter();
+            waiting.extend(heard.map(|(after, raw)| Reverse((time + after, raw))));
         }
-        thread::sleep(Duration::from_millis(BETWEEN_PACKETS));
+        while waiting
+            .peek()
+            .is_some_and(|Reverse((time, _))| *time <= now())
+        {
+            if let Some(Reverse((_, raw))) = waiting.pop() {
+                client.publish(topic(), QoS::AtMostOnce, false, message(&raw))?;
+            }
+        }
+        thread::sleep(Duration::from_millis(50));
     }
 }
