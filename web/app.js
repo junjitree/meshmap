@@ -98,10 +98,8 @@ async function start() {
     },
     changed: () => {
       const { live, paused, speed, fanOut } = playback;
-      $('fan-out').textContent = fanOut ? 'Fan-out' : 'Instant';
-      $('fan-out').title = fanOut
-        ? 'Each flood spreads at once, a while after it was heard. Press for instant.'
-        : 'Each copy shows as it is heard. Press for fan-out.';
+      $('fan-out').setAttribute('aria-pressed', fanOut);
+      $('instant').setAttribute('aria-pressed', !fanOut);
       document.body.classList.toggle('stopped', paused);
       for (const attribute of ['aria-label', 'title']) $('pause').setAttribute(attribute, paused ? 'Play' : 'Pause');
       $('live').setAttribute('aria-pressed', live);
@@ -120,10 +118,13 @@ async function start() {
   $('back').addEventListener('click', () => playback.seek(playback.now() - BACK));
   $('pause').addEventListener('click', () => playback.togglePause());
   $('live').addEventListener('click', () => playback.goLive());
-  $('fan-out').addEventListener('click', () => {
-    remember(INSTANT, playback.fanOut);
-    playback.setFanOut(!playback.fanOut).catch(console.error);
-  });
+  const setFanOut = (on) => {
+    if (on === playback.fanOut) return;
+    remember(INSTANT, !on);
+    playback.setFanOut(on).catch(console.error);
+  };
+  $('fan-out').addEventListener('click', () => setFanOut(true));
+  $('instant').addEventListener('click', () => setFanOut(false));
   $('speed').addEventListener('click', () => playback.nextSpeed());
   for (const button of $('ranges').children) {
     button.addEventListener('click', () => {
