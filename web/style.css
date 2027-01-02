@@ -566,6 +566,9 @@ body.ready :is(#side, #bar, #notice, #panel svg, .maplibregl-ctrl-top-right, .ma
 #speed {
   min-width: 52px;
 }
+#fan-out {
+  min-width: 84px;
+}
 #sound path + path {
   fill: none;
   stroke: currentColor;
@@ -687,6 +690,12 @@ body.stopped .when-playing {
   #ranges {
     order: 4;
     flex: 1;
+  }
+  #fan-out {
+    order: 5;
+  }
+  #ranges button {
+    padding: 0;
   }
   #ranges button {
     flex: 1;

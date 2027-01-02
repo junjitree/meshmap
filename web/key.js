@@ -1,5 +1,6 @@
 // What the colors and shapes mean, and the panel that explains them.
 
+import { FAN_OUT_MS } from '/playback.js';
 import { recall, remember } from '/storage.js';
 
 export const TYPES = {
@@ -190,6 +191,10 @@ export function buildKey(panel, onChange) {
         'Faded',
         `not heard for ${ROLES.repeater[1] / HOUR} hours, or ${ROLES.companion[1] / HOUR} for a companion or sensor`,
       ),
+    ]),
+    ...section('Timing', [
+      item('•', 'Fan-out', `${FAN_OUT_MS / 1000} seconds behind, so that each flood spreads at once`),
+      item('•', 'Instant', 'each copy as it is heard, one by one'),
     ]),
     ...section('Names', [item(quote(), 'In quotes', 'who a message says it is from, which nothing proves')]),
     ...section(

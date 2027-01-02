@@ -147,12 +147,13 @@ export class LiveMap {
     hops.forEach((hop, index) => {
       const node = hop.kind === 'node' ? this.nodes.get(hop.key) : null;
       if (!node || node.lat === null) return;
-      const to = { key: hop.key, lat: node.lat, lon: node.lon, index };
+      const to = { key: hop.key, nodes: [hop.key], lat: node.lat, lon: node.lon, index };
       const from = points.at(-1);
       for (let i = from ? from.index + 1 : index; i < index; i += 1) {
         const part = (i - from.index) / (index - from.index);
         points.push({
           key: `${from.key}>${hop.key}>${i}`,
+          nodes: [from.key, hop.key],
           lat: from.lat + (to.lat - from.lat) * part,
           lon: from.lon + (to.lon - from.lon) * part,
           index: i,
@@ -204,11 +205,13 @@ export class LiveMap {
     const { time } = this;
     const still = this.still.matches;
     const dots = [];
+    // A line to a hidden node would end in nothing.
+    const isShown = (key) => this.isShown(this.nodes.get(key));
     const lasts = ({ kind, travel }) => LINES[kind].lasts ?? (still ? STILL_MS : travel + FADE_MS);
     this.hops = this.hops.filter((hop) => time < hop.start + lasts(hop));
     c.lineCap = 'round';
     for (const hop of this.hops) {
-      if (time < hop.start) continue;
+      if (time < hop.start || ![...hop.from.nodes, ...hop.to.nodes].every(isShown)) continue;
       const style = LINES[hop.kind];
       const moving = !still && !style.lasts;
       const progress = moving ? Math.min(1, (time - hop.start) / hop.travel) : 1;
@@ -251,7 +254,7 @@ export class LiveMap {
       if (time < ring.at) continue;
       if (!ring.told) {
         ring.told = true;
-        this.reached(ring.packet, ring.step);
+        if (placed.has(ring.key)) this.reached(ring.packet, ring.step);
       }
       this.hitAt.set(ring.key, time);
       const at = placed.get(ring.key);

@@ -45,6 +45,8 @@
 - Reading sender names has only been tested on messages encrypted by our own
   code. Check it against a real one: send an advert and a Public message from
   our own companion, with only its name in `read_senders`.
+- `FAN_OUT_MS` comes from simulated traffic. Measure how long real floods take
+  to spread, and shorten it if they allow.
 - A message's line starts at the first repeater, even when its sender has a node
   on the map: the name on it proves nothing.
 
