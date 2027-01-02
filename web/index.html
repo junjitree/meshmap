@@ -30,8 +30,20 @@
           Key
         </button>
       </div>
+      <div id="filter" role="search">
+        <input
+          type="search"
+          id="search"
+          placeholder="Filter by node or name"
+          aria-label="Filter by node or name"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <ul id="results" hidden></ul>
+        <div id="picks" hidden></div>
+      </div>
       <section id="feed" role="tabpanel" aria-labelledby="tab-feed" tabindex="0">
-        <p class="empty">Waiting for packets…</p>
+        <p class="empty" id="empty">Waiting for packets…</p>
         <ol id="feed-list"></ol>
       </section>
       <section id="key" role="tabpanel" aria-labelledby="tab-key" tabindex="0" hidden></section>

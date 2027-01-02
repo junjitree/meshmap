@@ -1,6 +1,10 @@
 listen = "127.0.0.1:3000"
 database = "meshmap.db"
 keep_days = 7
+# People who agreed to have their name read from their messages on the Public
+# channel, so that they can see the way each one took. ["*"] reads everyone's.
+# The text of a message is never stored or shown.
+read_senders = []
 
 [broker]
 host = "127.0.0.1"

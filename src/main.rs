@@ -19,7 +19,10 @@ async fn main() -> Result<(), Box<dyn Error>> {
         .nth(1)
         .map_or_else(|| PathBuf::from("meshmap.toml"), PathBuf::from);
     let config = Config::load(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let mesh = Arc::new(Mesh::new(Store::open(&config.database)?));
+    let mesh = Arc::new(Mesh::new(
+        Store::open(&config.database)?,
+        config.read_senders,
+    ));
 
     let listener = tokio::net::TcpListener::bind(&config.listen).await?;
     eprintln!("meshmap: serving http://{}", listener.local_addr()?);

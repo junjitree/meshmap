@@ -33,8 +33,11 @@ const shapeOf = (role) => {
 };
 
 export class LiveMap {
-  constructor({ container, canvas, tip, view, nodes, now, describe }) {
+  // `pick` is called with a node that was pressed.
+  constructor({ container, canvas, tip, view, nodes, now, describe, pick }) {
     Object.assign(this, { canvas, tip, nodes, now, describe });
+    // The keys of the nodes to stand out, or null for all alike.
+    this.focus = null;
     this.context = canvas.getContext('2d');
     this.hops = [];
     this.rings = [];
@@ -59,7 +62,10 @@ export class LiveMap {
     // Drawing with the map keeps the overlay on it while it moves.
     this.map.on('render', () => this.draw());
     this.map.on('mousemove', (e) => this.point(e.point));
-    this.map.on('click', (e) => this.point(e.point));
+    this.map.on('click', (e) => {
+      const node = this.point(e.point);
+      if (node) pick(node);
+    });
     this.map.on('mouseout', () => this.point(null));
     this.map.on('movestart', () => this.point(null));
     new ResizeObserver(() => this.resize()).observe(canvas);
@@ -149,7 +155,7 @@ export class LiveMap {
   }
 
   draw() {
-    const { context: c, time, map } = this;
+    const { context: c, map } = this;
     if (!this.ratio) return;
     c.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
     c.clearRect(0, 0, this.canvas.width, this.canvas.height);
@@ -170,7 +176,7 @@ export class LiveMap {
       c.strokeStyle = '#17191d';
       c.stroke();
     }
-    this.drawLabels(c, placed, map.getZoom() >= NAME_ZOOM, time);
+    this.drawLabels(c, placed, map.getZoom() >= NAME_ZOOM);
   }
 
   // Returns the moving dots, which go on top of the nodes.
@@ -237,14 +243,20 @@ export class LiveMap {
     c.globalAlpha = 1;
   }
 
+  // Whether a packet reached the node a moment ago.
+  isHit(key) {
+    return this.time - (this.hitAt.get(key) ?? -Infinity) < LABEL_MS;
+  }
+
   drawNodes(c, placed) {
     const now = this.now();
     c.lineWidth = 1.8;
+    const isDimmed = (key) => this.focus && !this.focus.has(key) && !this.isHit(key);
     for (const [key, at] of placed) {
       const node = this.nodes.get(key);
       c.save();
       c.translate(at.x, at.y);
-      c.globalAlpha = isQuiet(node.role, now - node.heard_at) ? QUIET_OPACITY : 1;
+      c.globalAlpha = isDimmed(key) || isQuiet(node.role, now - node.heard_at) ? QUIET_OPACITY : 1;
       c.fillStyle = roleColor(node.role);
       c.strokeStyle = ringColor(node.role);
       c.fill(shapeOf(node.role));
@@ -253,7 +265,7 @@ export class LiveMap {
     }
   }
 
-  drawLabels(c, placed, all, time) {
+  drawLabels(c, placed, all) {
     c.font = "600 13px 'Instrument Sans', system-ui, sans-serif";
     c.lineJoin = 'round';
     c.lineWidth = 3;
@@ -262,10 +274,10 @@ export class LiveMap {
     this.labelled = false;
     const used = [];
     for (const [key, at] of placed) {
-      const hit = time - (this.hitAt.get(key) ?? -Infinity) < LABEL_MS;
+      const hit = this.isHit(key);
       this.labelled ||= hit;
       const { name } = this.nodes.get(key);
-      if (!name || !(hit || all)) continue;
+      if (!name || !(hit || all || this.focus?.has(key))) continue;
       const x = at.x + 12;
       const right = x + c.measureText(name).width;
       // Nodes can be close together, so take the nearest free line, trying
@@ -279,7 +291,7 @@ export class LiveMap {
     }
   }
 
-  // Describes the node under the pointer, if there is one.
+  // Describes the node under the pointer and returns it, if there is one.
   point(at) {
     let nearest = null;
     let best = PICK_PX;
@@ -291,11 +303,12 @@ export class LiveMap {
     }
     this.map.getCanvas().style.cursor = nearest ? 'pointer' : '';
     this.tip.hidden = !nearest;
-    if (!nearest) return;
+    if (!nearest) return null;
     this.tip.replaceChildren(...this.describe(nearest.node));
     const { clientWidth, clientHeight } = this.canvas;
     const left = Math.min(nearest.x + 14, clientWidth - this.tip.offsetWidth - 8);
     const top = Math.min(nearest.y + 14, clientHeight - this.tip.offsetHeight - 8);
     this.tip.style.transform = `translate(${left}px, ${top}px)`;
+    return nearest.node;
   }
 }

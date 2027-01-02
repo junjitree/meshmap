@@ -14,6 +14,10 @@ pub struct Config {
     /// How long packets, and nodes nobody has heard since, are kept.
     #[serde(default = "default_keep_days")]
     pub keep_days: u32,
+    /// Whose names to read from messages on the Public channel, so that they can
+    /// find their own. `"*"` means everyone's. Nobody's unless listed.
+    #[serde(default)]
+    pub read_senders: Vec<String>,
     pub broker: Broker,
     pub map: Map,
 }

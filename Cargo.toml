@@ -8,8 +8,10 @@ repository = "https://github.com/junjitree/meshmap"
 publish = false
 
 [dependencies]
+aes = "0.9.4"
 axum = "0.8.9"
 ed25519-dalek = "3.0.0"
+hmac = "0.13.0"
 rumqttc = { version = "0.25.1", default-features = false }
 rusqlite = { version = "0.44.0", features = ["bundled"] }
 serde = { version = "1.0.230", features = ["derive"] }

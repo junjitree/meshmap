@@ -16,6 +16,7 @@ use std::{env, fs, thread};
 
 use ed25519_dalek::{Signer, SigningKey};
 use meshmap::advert::Role;
+use meshmap::channel::{encrypt, encrypt_public};
 use meshmap::hex;
 use meshmap::ingest::{Mesh, now};
 use meshmap::store::{Millis, Store};
@@ -30,6 +31,14 @@ const LINK_KM: f64 = 16.0;
 const LINKS: usize = 4;
 const HOP_MILLIS: Millis = 400;
 const BETWEEN_PACKETS: u64 = 2500;
+/// People who chat on a channel, added to every mesh and placed from its
+/// center. Two share a name, as nothing stops that.
+const PEOPLE: [(&str, f64, f64); 4] = [
+    ("Sim Ana", 0.0, 0.02),
+    ("Sim Ben", 0.03, -0.01),
+    ("Sim Twin", 0.0, -0.045),
+    ("Sim Twin", -0.03, -0.07),
+];
 
 /// Name, role, latitude and longitude.
 type Place = (String, String, f64, f64);
@@ -56,11 +65,16 @@ fn km(a: (f64, f64), b: (f64, f64)) -> f64 {
 }
 
 impl Sim {
-    fn new(nodes: Vec<Place>, seed: u64) -> Self {
+    fn new(mut nodes: Vec<Place>, seed: u64) -> Self {
+        for (name, lat, lon) in PEOPLE {
+            let at = (CENTER.0 + lat, CENTER.1 + lon);
+            nodes.push((name.to_owned(), "companion".to_owned(), at.0, at.1));
+        }
         let nodes: Vec<SimNode> = nodes
             .into_iter()
-            .map(|(name, role, lat, lon)| SimNode {
-                key: SigningKey::from_bytes(&Sha256::digest(&name).into()),
+            .enumerate()
+            .map(|(i, (name, role, lat, lon))| SimNode {
+                key: SigningKey::from_bytes(&Sha256::digest(format!("{i} {name}")).into()),
                 role: match role.as_str() {
                     "repeater" => Role::Repeater,
                     "room" => Role::Room,
@@ -195,6 +209,20 @@ impl Sim {
             .collect()
     }
 
+    /// Mostly on the Public channel, and some on one nobody else can read.
+    fn channel_message(&mut self, from: usize) -> Vec<u8> {
+        let text = hex::encode(&self.bytes(6));
+        let name = match self.below(8) {
+            // A name does not need a node.
+            0 => "Sim: visitor".to_owned(),
+            _ => self.nodes[from].name.clone(),
+        };
+        match self.below(4) {
+            0 => encrypt([7; 16], &name, &text),
+            _ => encrypt_public(&name, &text),
+        }
+    }
+
     fn packet(&mut self, time: Millis) -> Vec<Heard> {
         let from = self.below(self.nodes.len());
         // Mostly two-byte hashes, and some of the older one-byte kind.
@@ -203,6 +231,11 @@ impl Sim {
             0..3 => self.flood(from, 4, &self.advert(from, time), size),
             3..7 => {
                 let kind = [5, 5, 5, 2, 0, 7][self.below(6)];
+                if kind == 5 {
+                    let from = self.nodes.len() - 1 - self.below(PEOPLE.len());
+                    let payload = self.channel_message(from);
+                    return self.flood(from, kind, &payload, size);
+                }
                 let payload = self.bytes(36);
                 self.flood(from, kind, &payload, size)
             }
@@ -278,7 +311,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 }
 
 fn history(database: &Path, hours: i64, nodes: Vec<Place>) -> Result<(), Box<dyn Error>> {
-    let mesh = Mesh::new(Store::open(database)?);
+    let mesh = Mesh::new(Store::open(database)?, vec!["*".to_owned()]);
     let mut sim = Sim::new(nodes, now() as u64);
     let end = now();
     let mut time = end - hours * 60 * 60 * 1000;

@@ -44,8 +44,9 @@ export class Timeline {
     const slots = Math.min(MAX_SLOTS, Math.max(1, Math.floor(width / BAR_PX)));
     const end = Math.floor(this.serverNow());
     const { span } = this;
+    const request = (this.request = (this.request ?? 0) + 1);
     const counts = await this.load(`from=${end - span}&to=${end}&slots=${slots}`);
-    if (!counts || span !== this.span) return;
+    if (!counts || request !== this.request) return;
     this.counts = counts;
     if (!this.dragging) this.end = end;
     this.draw();

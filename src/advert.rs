@@ -120,7 +120,7 @@ fn position(lat: i32, lon: i32) -> Option<Position> {
 /// A name ends at the first zero byte, as in the firmware. Control characters
 /// and the ones that reorder text are dropped, so a name cannot disturb the
 /// page around it.
-fn clean_name(bytes: &[u8]) -> Option<String> {
+pub(crate) fn clean_name(bytes: &[u8]) -> Option<String> {
     let bytes = bytes.split(|&b| b == 0).next().unwrap_or_default();
     let name: String = String::from_utf8_lossy(bytes)
         .chars()

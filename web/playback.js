@@ -53,6 +53,17 @@ export class Playback {
     await this.fillBefore(time, jump);
   }
 
+  // Fetches what is on screen again, without moving in time.
+  async reload() {
+    if (this.live) {
+      await this.goLive();
+      return;
+    }
+    const jump = ++this.jump;
+    this.startReplay(this.time);
+    await this.fillBefore(this.time, jump);
+  }
+
   startReplay(time) {
     this.live = false;
     this.time = time;

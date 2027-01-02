@@ -89,6 +89,12 @@ const shape = (role, opacity = 1) =>
 const line = (stroke, width, opacity, dash) =>
   drawing(28, { d: 'M-13 0H13', stroke, 'stroke-width': width, opacity, 'stroke-dasharray': dash });
 
+function quote() {
+  const sample = document.createElement('span');
+  sample.textContent = '“ ”';
+  return sample;
+}
+
 function item(icon, name, detail) {
   const li = document.createElement('li');
   const text = document.createElement('span');
@@ -160,6 +166,7 @@ export function buildKey(panel, onColorChange) {
         `not heard for ${ROLES.repeater[1] / HOUR} hours, or ${ROLES.companion[1] / HOUR} for a companion or sensor`,
       ),
     ]),
+    ...section('Names', [item(quote(), 'In quotes', 'who a message says it is from, which nothing proves')]),
     ...section(
       'Packet types',
       Object.values(TYPES).map(([name, color, detail]) => item(dot(color), name, detail)),

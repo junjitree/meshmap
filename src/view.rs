@@ -1,11 +1,14 @@
 //! What the page is told: packets with their hops matched to known nodes.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::advert::Role;
 use crate::hex;
 use crate::packet::{PathHash, PayloadType, Route};
-use crate::store::{Millis, Node, PublicKey, Reception};
+use crate::store::{Filter, Millis, Node, PublicKey, Reception};
+
+/// Every length a path or a trace can have for a hash.
+const HASH_SIZES: [usize; 5] = [1, 2, 3, 4, 8];
 
 #[derive(Debug, PartialEq, Serialize)]
 pub struct NodeView {
@@ -22,6 +25,8 @@ pub struct ReceptionView {
     pub id: i64,
     pub time: Millis,
     pub observer: i64,
+    /// Who it says it is from, which nothing proves.
+    pub sender: Option<String>,
     /// The same for every copy and step of one packet.
     pub packet: String,
     #[serde(rename = "type")]
@@ -80,6 +85,49 @@ pub fn resolve(hash: &PathHash, forwarders: &[PublicKey]) -> Result<PublicKey, u
     }
 }
 
+/// What a page asks to see, by public key in hex or by sender's name.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct FilterQuery {
+    pub nodes: Vec<String>,
+    pub senders: Vec<String>,
+}
+
+impl FilterQuery {
+    pub fn len(&self) -> usize {
+        self.nodes.len() + self.senders.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    /// Finds what identifies each node in a packet. A hash it shares with
+    /// another repeater does not, just as on the map.
+    pub fn resolve(&self, nodes: &[Node], forwarders: &[PublicKey]) -> Filter {
+        let mut filter = Filter {
+            hashes: Vec::new(),
+            senders: self.senders.clone(),
+            active: !self.is_empty(),
+        };
+        for node in nodes {
+            let key = hex::encode(&node.public_key);
+            if !self.nodes.contains(&key) {
+                continue;
+            }
+            for size in HASH_SIZES {
+                let hash = PathHash::of(&node.public_key, size);
+                if resolve(&hash, forwarders) == Ok(node.public_key) {
+                    filter.hashes.push(hex::encode(hash.as_bytes()));
+                }
+            }
+            filter.hashes.push(key);
+            filter.senders.extend(node.name.clone());
+        }
+        filter
+    }
+}
+
 /// The hops of a route, and how many of them have happened.
 pub fn hops(route: &Route) -> (&[PathHash], usize) {
     match route {
@@ -121,6 +169,7 @@ impl ReceptionView {
             id: reception.id,
             time: reception.time,
             observer: reception.observer,
+            sender: reception.sender.clone(),
             packet: hex::encode(&packet.event.0),
             payload_type: type_name(packet.payload_type),
             route: match packet.route {
@@ -171,6 +220,7 @@ mod tests {
             time: 2,
             observer: 3,
             packet: Packet::decode(raw).unwrap(),
+            sender: None,
         };
         ReceptionView::new(&reception, forwarders)
     }
@@ -191,6 +241,39 @@ mod tests {
         let hops = view(&[0x15, 0x41, 0xA1, 2, 9], &known).hops;
         let key = hex::encode(&known[1]);
         assert_eq!(hops, [Hop::Node { key }]);
+    }
+
+    #[test]
+    fn filter_uses_only_hashes_that_are_certain() {
+        let node = |start: &[u8], name: &str, role| Node {
+            public_key: key(start),
+            name: Some(name.to_owned()),
+            role,
+            position: None,
+            heard_at: 0,
+        };
+        let nodes = [
+            node(&[0xA1, 1], "one", Role::Repeater),
+            node(&[0xA1, 2], "two", Role::Repeater),
+            node(&[0xC3], "phone", Role::Companion),
+        ];
+        let forwarders = [nodes[0].public_key, nodes[1].public_key];
+        let filter = |n: usize| {
+            let nodes_wanted = vec![hex::encode(&nodes[n].public_key)];
+            let query = FilterQuery {
+                nodes: nodes_wanted,
+                senders: Vec::new(),
+            };
+            query.resolve(&nodes, &forwarders)
+        };
+        // One byte could be either repeater, so it is left out.
+        let hashes = filter(0).hashes;
+        assert_eq!(hashes[0], "a101");
+        assert_eq!(hashes.last().unwrap().len(), 64);
+        // A companion is never a hop, so only its full key counts.
+        assert_eq!(filter(2).hashes, [hex::encode(&nodes[2].public_key)]);
+        assert_eq!(filter(2).senders, ["phone"]);
+        assert!(!FilterQuery::default().resolve(&nodes, &forwarders).active);
     }
 
     #[test]

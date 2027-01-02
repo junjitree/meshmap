@@ -12,6 +12,11 @@ approved design and the charcoal look already in `corescope/`.
   not reached yet. The packet list names each gap.
 - Lines stop at the last repeater, never at an observer.
 - Dots: shape and color by role, faded when not heard for long.
+- A filter by node or by name on messages, for the map, the list and the traffic
+  chart alike. A hop that could be several repeaters matches none of them.
+- Public channel messages name their sender, for the people in `read_senders`
+  only. The name is shown in quotes, as nothing proves it. The text is never
+  stored or shown.
 - Rewind bar with a traffic chart. Live and replayed packets use the same
   drawing code.
 - Works at phone width, and with reduced motion shows routes without animation.

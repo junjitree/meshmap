@@ -23,6 +23,7 @@ const BACKLOG: usize = 256;
 pub struct Mesh {
     store: Mutex<Store>,
     updates: broadcast::Sender<Update>,
+    read_senders: Vec<String>,
 }
 
 /// One live update, already written as JSON for every page to share.
@@ -46,10 +47,12 @@ pub fn now() -> Millis {
 }
 
 impl Mesh {
-    pub fn new(store: Store) -> Self {
+    /// `read_senders` is as in the config.
+    pub fn new(store: Store, read_senders: Vec<String>) -> Self {
         Self {
             store: Mutex::new(store),
             updates: broadcast::channel(BACKLOG).0,
+            read_senders,
         }
     }
 
@@ -80,9 +83,14 @@ impl Mesh {
         packet: &Packet,
         time: Millis,
     ) -> rusqlite::Result<()> {
+        let sender = packet
+            .public_message
+            .as_ref()
+            .and_then(|message| message.sender.as_deref())
+            .filter(|name| self.read_senders.iter().any(|n| n == "*" || n == name));
         let mut store = self.store();
         let (reception, heard) = store.batch(|store| {
-            let Some(reception) = store.record(time, observer, raw, packet)? else {
+            let Some(reception) = store.record(time, observer, raw, packet, sender)? else {
                 return Ok((None, Vec::new()));
             };
             let mut heard = Vec::new();
@@ -175,7 +183,8 @@ pub async fn run(mesh: Arc<Mesh>, broker: Broker) -> std::io::Result<()> {
 mod tests {
     use super::*;
     use crate::advert::tests::signed_payload;
-    use crate::store::Window;
+    use crate::channel::encrypt_public;
+    use crate::store::{Filter, Window};
     use crate::view::Hop;
 
     fn topic() -> String {
@@ -187,7 +196,7 @@ mod tests {
     }
 
     fn mesh() -> Mesh {
-        Mesh::new(Store::in_memory().unwrap())
+        Mesh::new(Store::in_memory().unwrap(), vec!["Sim 03".to_owned()])
     }
 
     #[test]
@@ -205,12 +214,29 @@ mod tests {
         mesh.receive(&topic(), &message(&flood), 200).unwrap();
         let store = mesh.store();
         assert_eq!(store.node(&key).unwrap().unwrap().heard_at, 200);
-        let (page, _) = store.receptions(Window::Before(300)).unwrap();
+        let (page, _) = store
+            .receptions(Window::Before(300), &Filter::default())
+            .unwrap();
         let view = ReceptionView::new(&page[0], &store.forwarders().unwrap());
         assert_eq!(view.done, 2);
         let key = hex::encode(&key);
         let hash = "eeee".to_owned();
         assert_eq!(view.hops, [Hop::Node { key }, Hop::Unknown { hash }]);
+    }
+
+    #[test]
+    fn only_listed_senders_are_named() {
+        let mesh = mesh();
+        let mut updates = mesh.updates();
+        for (name, expected) in [
+            ("Sim 03", r#""sender":"Sim 03""#),
+            ("Else", r#""sender":null"#),
+        ] {
+            let raw = [&[0x15, 0x01, 9][..], &encrypt_public(name, "secret")].concat();
+            mesh.receive(&topic(), &message(&raw), 1).unwrap();
+            let json = updates.try_recv().unwrap().json;
+            assert!(json.contains(expected), "{json}");
+        }
     }
 
     #[test]

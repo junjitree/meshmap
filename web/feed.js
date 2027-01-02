@@ -16,12 +16,12 @@ const ROUTE_LINES = 2;
 const MORE_PADDING = 14;
 const ruler = document.createElement('canvas').getContext('2d');
 
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+export const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 export class Feed {
-  constructor(list, nodes) {
-    this.list = list;
-    this.nodes = nodes;
+  // `pick` is called with a node or name that was pressed.
+  constructor(list, nodes, pick) {
+    Object.assign(this, { list, nodes, pick });
     this.clear();
     // How much of a route fits on its line depends on the width.
     new ResizeObserver(() => this.refresh()).observe(list);
@@ -95,9 +95,11 @@ export class Feed {
   // A route too long for its lines leaves out hops before the last one, and
   // has a button to show them.
   writeRoute(element, packet) {
-    const { route, hops, done } = packet.best;
+    const { route, hops, done, sender } = packet.best;
+    const from = sender === null ? [] : [this.pickable(`“${sender}”`, { name: sender })];
     if (!hops.length) {
-      element.textContent = route === 'direct' ? 'On its last hop' : 'Straight from the sender';
+      const text = route === 'direct' ? 'On its last hop' : 'Straight from the sender';
+      element.append(...(from.length ? [this.chunk([...from, this.link(', directly')])] : [text]));
       return;
     }
     const last = hops.length - 1;
@@ -107,12 +109,15 @@ export class Feed {
       if (index < last) parts.push(this.link(route === 'trace' && index + 1 === done ? ' ⋯ ' : ' › '));
       return this.chunk(parts);
     });
+    // Quoted, as nothing proves the name on a message.
+    if (from.length) chunks.unshift(this.chunk([...from, this.link(' › ')]));
+    const end = chunks.length - 1;
     let shown = chunks;
     for (let hidden = 1; !packet.open && hidden < last && !this.fits(shown); hidden += 1) {
       shown = [
-        ...chunks.slice(0, last - hidden),
+        ...chunks.slice(0, end - hidden),
         this.chunk([this.more(packet, hidden), this.link(' › ')]),
-        chunks[last],
+        chunks[end],
       ];
     }
     element.append(...shown);
@@ -126,7 +131,7 @@ export class Feed {
     let lines = 1;
     let used = 0;
     for (const chunk of chunks) {
-      const padding = chunk.querySelector('button') ? MORE_PADDING : 0;
+      const padding = chunk.querySelector('.more') ? MORE_PADDING : 0;
       const width = Math.min(room, Math.ceil(ruler.measureText(chunk.textContent).width) + padding);
       if (used + width > room) {
         lines += 1;
@@ -140,6 +145,7 @@ export class Feed {
   more(packet, hidden) {
     const more = document.createElement('button');
     more.type = 'button';
+    more.className = 'more';
     more.textContent = `+${hidden}`;
     more.setAttribute('aria-label', `Show ${plural(hidden, 'more repeater')}`);
     more.addEventListener('click', () => {
@@ -164,15 +170,24 @@ export class Feed {
   }
 
   hopName(hop) {
-    const name = document.createElement('span');
     if (hop.kind === 'node') {
-      name.textContent = this.nodes.get(hop.key)?.name ?? hop.key.slice(0, 8);
-      // In case the line is too short for it.
-      name.title = name.textContent;
-      return name;
+      return this.pickable(this.nodes.get(hop.key)?.name ?? hop.key.slice(0, 8), { node: hop.key });
     }
+    const name = document.createElement('span');
     name.className = 'gap';
     name.textContent = hop.kind === 'unknown' ? `unknown ${hop.hash}` : `one of ${hop.matches} (${hop.hash})`;
+    return name;
+  }
+
+  // A name that filters by itself when pressed.
+  pickable(text, choice) {
+    const name = document.createElement('button');
+    name.type = 'button';
+    name.className = 'name';
+    name.textContent = text;
+    // In case the line is too short for it.
+    name.title = text;
+    name.addEventListener('click', () => this.pick(choice));
     return name;
   }
 

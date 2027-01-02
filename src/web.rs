@@ -16,11 +16,13 @@ use tokio_stream::{Stream, StreamExt};
 
 use crate::config::Map;
 use crate::ingest::{Mesh, now};
-use crate::store::{Millis, Window};
-use crate::view::{NodeView, ReceptionView};
+use crate::store::{Filter, Millis, Store, Window};
+use crate::view::{FilterQuery, NodeView, ReceptionView};
 
 /// Most bars the activity chart can ask for.
 const MAX_SLOTS: u16 = 400;
+/// Most nodes and names one filter can have.
+const MAX_FILTER: usize = 20;
 /// Longest time one activity chart can cover: a week.
 const MAX_SPAN: Millis = 7 * 24 * 60 * 60 * 1000;
 
@@ -41,6 +43,7 @@ pub fn router(mesh: Arc<Mesh>, map: Map) -> Router {
     assets()
         .route("/api/info", get(info))
         .route("/api/nodes", get(nodes))
+        .route("/api/senders", get(senders))
         .route("/api/packets", get(packets))
         .route("/api/activity", get(activity))
         .route("/api/live", get(live))
@@ -81,6 +84,7 @@ const ASSETS: &[(&str, &str, &[u8])] = &[
     ("/style.css", CSS, include_bytes!("../web/style.css")),
     ("/app.js", JS, include_bytes!("../web/app.js")),
     ("/feed.js", JS, include_bytes!("../web/feed.js")),
+    ("/filter.js", JS, include_bytes!("../web/filter.js")),
     ("/key.js", JS, include_bytes!("../web/key.js")),
     ("/live-map.js", JS, include_bytes!("../web/live-map.js")),
     ("/playback.js", JS, include_bytes!("../web/playback.js")),
@@ -160,11 +164,32 @@ async fn nodes(State(app): State<App>) -> Result<Json<Vec<NodeView>>, Failure> {
     Ok(Json(nodes.iter().map(NodeView::from).collect()))
 }
 
+async fn senders(State(app): State<App>) -> Result<Json<Vec<String>>, Failure> {
+    Ok(Json(app.mesh.store().senders()?))
+}
+
+/// Reads a `filter` parameter, which is a [`FilterQuery`] as JSON.
+fn parse_filter(text: Option<&str>) -> Option<FilterQuery> {
+    let query: FilterQuery = match text {
+        Some(text) => serde_json::from_str(text).ok()?,
+        None => FilterQuery::default(),
+    };
+    (query.len() <= MAX_FILTER).then_some(query)
+}
+
+fn resolve_filter(query: &FilterQuery, store: &Store) -> rusqlite::Result<Filter> {
+    if query.is_empty() {
+        return Ok(Filter::default());
+    }
+    Ok(query.resolve(&store.nodes()?, &store.forwarders()?))
+}
+
 #[derive(Deserialize)]
 struct PacketQuery {
     from: Option<Millis>,
     to: Option<Millis>,
     before: Option<Millis>,
+    filter: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -184,8 +209,12 @@ async fn packets(
         (None, None, Some(before)) => Window::Before(before),
         _ => return Ok(StatusCode::BAD_REQUEST.into_response()),
     };
+    let Some(filter) = parse_filter(query.filter.as_deref()) else {
+        return Ok(StatusCode::BAD_REQUEST.into_response());
+    };
     let store = app.mesh.store();
-    let (receptions, more) = store.receptions(window)?;
+    let filter = resolve_filter(&filter, &store)?;
+    let (receptions, more) = store.receptions(window, &filter)?;
     let forwarders = store.forwarders()?;
     Ok(Json(PacketPage {
         more,
@@ -202,6 +231,7 @@ struct ActivityQuery {
     from: Millis,
     to: Millis,
     slots: u16,
+    filter: Option<String>,
 }
 
 async fn activity(
@@ -212,10 +242,12 @@ async fn activity(
     if !(1..=MAX_SPAN).contains(&span) || !(1..=MAX_SLOTS).contains(&query.slots) {
         return Ok(StatusCode::BAD_REQUEST.into_response());
     }
-    let counts = app
-        .mesh
-        .store()
-        .activity(query.from, query.to, query.slots)?;
+    let Some(filter) = parse_filter(query.filter.as_deref()) else {
+        return Ok(StatusCode::BAD_REQUEST.into_response());
+    };
+    let store = app.mesh.store();
+    let filter = resolve_filter(&filter, &store)?;
+    let counts = store.activity(query.from, query.to, query.slots, &filter)?;
     Ok(Json(counts).into_response())
 }
 

@@ -9,6 +9,7 @@ use std::fmt;
 use sha2::{Digest, Sha256};
 
 use crate::advert::Advert;
+use crate::channel::PublicMessage;
 
 /// `MAX_TRANS_UNIT` in MeshCore.
 const MAX_PACKET: usize = 255;
@@ -31,6 +32,11 @@ pub struct PacketId(pub [u8; 8]);
 pub struct PathHash(Vec<u8>);
 
 impl PathHash {
+    /// How a path of `size`-byte hashes would name the node with `public_key`.
+    pub fn of(public_key: &[u8; 32], size: usize) -> Self {
+        Self(public_key[..size].to_vec())
+    }
+
     pub fn as_bytes(&self) -> &[u8] {
         &self.0
     }
@@ -105,6 +111,10 @@ pub struct Packet {
     pub route: Route,
     /// Set for adverts only, and only once the signature has been checked.
     pub advert: Option<Advert>,
+    /// Set for messages on the Public channel only.
+    pub public_message: Option<PublicMessage>,
+    /// Where the payload starts.
+    payload_at: usize,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -212,13 +222,29 @@ impl Packet {
             PayloadType::Advert => Some(Advert::decode(payload)?),
             _ => None,
         };
+        let public_message = match payload_type {
+            PayloadType::GroupText => PublicMessage::decode(payload),
+            _ => None,
+        };
         Ok(Self {
             id: packet_id(type_bits, path_len, payload),
             event: short_hash(&[&[type_bits], payload]),
             payload_type,
             route,
             advert,
+            public_message,
+            payload_at: raw.len() - payload.len(),
         })
+    }
+
+    /// The part of `raw`, the bytes this was decoded from, that may be kept:
+    /// all of it, except for the text of a message that anyone could read.
+    pub fn keepable<'a>(&self, raw: &'a [u8]) -> &'a [u8] {
+        match self.public_message {
+            // The channel's hash stays, as a packet needs a payload.
+            Some(_) => &raw[..=self.payload_at],
+            None => raw,
+        }
     }
 }
 
@@ -316,8 +342,9 @@ mod tests {
         for (with_codes, plain) in [(0, FLOOD), (3, DIRECT)] {
             let scoped = [header(3, with_codes), 9, 9, 9, 9, 0x81, 1, 2, 3, 0xEE];
             let bare = [header(3, plain), 0x81, 1, 2, 3, 0xEE];
-            assert_eq!(Packet::decode(&scoped), Packet::decode(&bare));
-            assert!(Packet::decode(&bare).is_ok());
+            let (scoped, bare) = (Packet::decode(&scoped), Packet::decode(&bare));
+            let (scoped, bare) = (scoped.unwrap(), bare.unwrap());
+            assert_eq!((scoped.id, scoped.route), (bare.id, bare.route));
         }
     }
 

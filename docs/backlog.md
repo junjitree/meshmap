@@ -43,6 +43,15 @@
   not the time on screen. Only the latest time each node was heard is stored;
   doing better means working it out from the stored packets.
 
+- Before the map goes public: a way to leave out nodes whose owners ask, and a
+  decision on rounding positions of nodes that are not on the public MeshCore
+  map. Filtering by a companion also shows the repeaters near its owner.
+- Reading sender names has only been tested on messages encrypted by our own
+  code. Check it against a real one: send an advert and a Public message from
+  our own companion, with only its name in `read_senders`.
+- A message's line starts at the first repeater, even when its sender has a node
+  on the map: the name on it proves nothing.
+
 ## Considered and declined
 
 - Porting CoreScope to Rust. A port carries over the features nobody asked for

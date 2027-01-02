@@ -1,6 +1,7 @@
 // Starts the page and connects its parts.
 
-import { Feed, clockTime } from '/feed.js';
+import { Feed, clockTime, plural } from '/feed.js';
+import { Filter } from '/filter.js';
 import { buildKey } from '/key.js';
 import { LiveMap } from '/live-map.js';
 import { Playback } from '/playback.js';
@@ -34,7 +35,19 @@ async function start() {
   $('title').textContent = info.map.title;
   for (const node of await api('nodes')) nodes.set(node.key, node);
 
-  const feed = new Feed($('feed-list'), nodes);
+  const filter = new Filter({
+    root: $('filter'),
+    nodes,
+    loadSenders: () => api('senders'),
+    changed: () => {
+      map.focus = filter.keys;
+      $('empty').textContent = filter.active ? 'No packets match yet.' : 'Waiting for packets…';
+      playback.reload().catch(console.error);
+      timeline.refresh();
+    },
+  });
+  const pick = (choice) => filter.toggle(choice);
+  const feed = new Feed($('feed-list'), nodes, pick);
   const map = new LiveMap({
     container: 'map',
     canvas: $('overlay'),
@@ -43,6 +56,7 @@ async function start() {
     nodes,
     now: serverNow,
     describe: (node) => describe(node, serverNow()),
+    pick: (node) => pick({ node: node.key }),
   });
   buildKey($('key'), () => {
     feed.refresh();
@@ -51,8 +65,10 @@ async function start() {
 
   const playback = new Playback({
     serverNow,
-    load: (query) => api(`packets?${query}`),
-    show: (reception) => map.play(feed.add(reception), reception),
+    load: (query) => api(`packets?${query}${filter.query()}`),
+    show: (reception) => {
+      if (filter.matches(reception)) map.play(feed.add(reception), reception);
+    },
     fill: (receptions) => {
       feed.clear();
       map.clear();
@@ -76,7 +92,7 @@ async function start() {
     root: $('timeline'),
     playback,
     serverNow,
-    load: (query) => api(`activity?${query}`).catch((error) => console.error(error)),
+    load: (query) => api(`activity?${query}${filter.query()}`).catch((error) => console.error(error)),
   });
 
   $('back').addEventListener('click', () => playback.seek(playback.now() - BACK));
@@ -90,7 +106,10 @@ async function start() {
     });
   }
 
-  listen(playback, feed);
+  listen(playback, () => {
+    feed.refresh();
+    filter.refresh();
+  });
   await playback.goLive();
 
   let last = performance.now();
@@ -103,7 +122,7 @@ async function start() {
   requestAnimationFrame(frame);
   const everySecond = () => {
     showClock(playback);
-    showStats(feed, playback.now(), serverNow());
+    showStats(feed, filter, playback.now(), serverNow());
   };
   everySecond();
   setInterval(everySecond, 1000);
@@ -111,7 +130,7 @@ async function start() {
   setInterval(() => map.draw(), MINUTE);
 }
 
-function listen(playback, feed) {
+function listen(playback, renamedNode) {
   const source = new EventSource('/api/live');
   let opened = false;
   const reload = async () => {
@@ -130,7 +149,7 @@ function listen(playback, feed) {
     const node = JSON.parse(data);
     const renamed = nodes.get(node.key)?.name !== node.name;
     nodes.set(node.key, node);
-    if (renamed) feed.refresh();
+    if (renamed) renamedNode();
   });
   source.addEventListener('packet', ({ data }) => playback.receive(JSON.parse(data)));
 }
@@ -160,10 +179,11 @@ function showClock(playback) {
   $('clock').replaceChildren(clockTime(time), day);
 }
 
-function showStats(feed, shown, now) {
+function showStats(feed, filter, shown, now) {
   const all = [...nodes.values()];
   const heard = all.filter((node) => now - node.heard_at < HOUR).length;
-  $('stats').textContent = `${feed.perMinute(shown)} packets a minute, ${heard} of ${all.length} nodes this hour`;
+  $('stats').textContent =
+    `${plural(feed.perMinute(shown), filter.active ? 'matching packet' : 'packet')} a minute, ${heard} of ${all.length} nodes this hour`;
 }
 
 const tabs = [...$('tabs').children];
