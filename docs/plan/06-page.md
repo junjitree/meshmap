@@ -10,6 +10,8 @@ approved design and the charcoal look already in `corescope/`.
 - Lines and node colors follow CoreScope's rules: solid for a path, gray dashes
   through a hop that cannot be identified, faint dashes for the part of a trace
   not reached yet. The packet list names each gap.
+- A dot takes longer over a longer hop, so that branches of a flood arrive one by
+  one.
 - Lines stop at the last repeater, never at an observer.
 - Dots: shape and color by role, faded when not heard for long.
 - A filter by node or by name on messages, for the map, the list and the traffic

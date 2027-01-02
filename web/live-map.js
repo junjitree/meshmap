@@ -3,7 +3,11 @@
 import * as maplibregl from '/vendor/maplibre-gl-6.23.1/maplibre-gl.mjs';
 import { GAP_COLOR, QUIET_OPACITY, colorOf, isHidden, isQuiet, marker, ringColor, roleColor } from '/key.js';
 
-const HOP_MS = 660;
+// A hop takes longer the further it goes, so that packets leaving a node together
+// arrive one by one. Radio itself is instant: this is only to be seen and heard.
+const HOP_BASE_MS = 300;
+const HOP_MS_PER_KM = 100;
+const HOP_MAX_MS = 1800;
 const FADE_MS = 420;
 const RING_MS = 750;
 const LABEL_MS = 2200;
@@ -30,6 +34,11 @@ const shapes = new Map();
 const shapeOf = (role) => {
   if (!shapes.has(role)) shapes.set(role, new Path2D(marker(role)));
   return shapes.get(role);
+};
+
+const travelTime = (from, to) => {
+  const meters = new maplibregl.LngLat(from.lon, from.lat).distanceTo(new maplibregl.LngLat(to.lon, to.lat));
+  return Math.min(HOP_MAX_MS, HOP_BASE_MS + (HOP_MS_PER_KM * meters) / 1000);
 };
 
 export class LiveMap {
@@ -121,12 +130,13 @@ export class LiveMap {
       const from = points[i - 1];
       const kind = isAhead(to) ? 'ahead' : from.ghost || to.ghost ? 'gap' : 'path';
       const start = Math.max(this.time, packet.reached.get(from.key) ?? 0);
+      const travel = travelTime(from, to);
       const id = `${from.key}>${to.key}>${kind}`;
       if (!packet.drawn.has(id) && this.hops.length < MAX_HOPS) {
         packet.drawn.add(id);
-        this.hops.push({ packet, from, to, kind, start: this.still.matches ? this.time : start });
+        this.hops.push({ packet, from, to, kind, travel, start: this.still.matches ? this.time : start });
       }
-      if (kind !== 'ahead') this.reach(packet, to, start + HOP_MS);
+      if (kind !== 'ahead') this.reach(packet, to, start + travel);
     });
   }
 
@@ -194,15 +204,15 @@ export class LiveMap {
     const { time } = this;
     const still = this.still.matches;
     const dots = [];
-    const lasts = ({ kind }) => LINES[kind].lasts ?? (still ? STILL_MS : HOP_MS + FADE_MS);
+    const lasts = ({ kind, travel }) => LINES[kind].lasts ?? (still ? STILL_MS : travel + FADE_MS);
     this.hops = this.hops.filter((hop) => time < hop.start + lasts(hop));
     c.lineCap = 'round';
     for (const hop of this.hops) {
       if (time < hop.start) continue;
       const style = LINES[hop.kind];
       const moving = !still && !style.lasts;
-      const progress = moving ? Math.min(1, (time - hop.start) / HOP_MS) : 1;
-      const fading = moving ? Math.max(0, (time - hop.start - HOP_MS) / FADE_MS) : 0;
+      const progress = moving ? Math.min(1, (time - hop.start) / hop.travel) : 1;
+      const fading = moving ? Math.max(0, (time - hop.start - hop.travel) / FADE_MS) : 0;
       const [a, b] = [this.place(hop.from), this.place(hop.to)];
       const x = a.x + (b.x - a.x) * progress;
       const y = a.y + (b.y - a.y) * progress;
