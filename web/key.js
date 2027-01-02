@@ -195,12 +195,10 @@ export function buildKey(panel, onChange) {
     ...section(
       'Sounds',
       [
-        ['High', 'advert'],
-        ['Middle', 'message or data on a channel'],
-        ['Low', 'direct message'],
+        ['Long', 'advert, message or channel data'],
         ['Short and quiet', 'anything else'],
       ].map(([name, detail]) => item('♪', name, detail)),
-      'Each hop plays a piano note, one higher than the last. Turn it on beside the speed button.',
+      'Each hop plays a piano note, one higher than the last, from an octave picked at random for each packet. Turn it on beside the speed button.',
     ),
     ...section(
       'Packet types',

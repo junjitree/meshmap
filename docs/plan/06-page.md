@@ -21,7 +21,7 @@ approved design and the charcoal look already in `corescope/`.
   drawn behind it at full size, so hiding it moves nothing.
 - Each kind of node can be hidden from the map, below the filter.
 - Sound, off until turned on: a piano note per hop, each higher than the last, in
-  a part of the keyboard that tells the type of packet.
+  a random octave for each packet, none below middle C.
 - Rewind bar with a traffic chart. Live and replayed packets use the same
   drawing code.
 - Works at phone width, and with reduced motion shows routes without animation.

@@ -70,7 +70,7 @@ async function start() {
     pick: (node) => pick({ node: node.key }),
     control: $('panel-control'),
     cover: () => panel.cover,
-    reached: (packet, step) => sound.hop(packet.type, step),
+    reached: (packet, step) => sound.hop(packet, step),
   });
   buildRoles($('roles'), () => map.draw());
   buildKey($('key'), () => {

@@ -1,18 +1,19 @@
 // A piano note for every hop, made in the browser. Each hop of a packet is one
-// note higher than the last, and each kind of packet has its part of the piano.
+// note higher than the last, starting from an octave picked for that packet.
 
 // Steps of a pentatonic scale, in which any notes sound fine together.
 const SCALE = [0, 2, 4, 7, 9];
-const LOWEST_HZ = 130.81;
-// Long routes stay on the last step, as higher ones would get shrill.
-const MAX_STEP = 9;
+// Middle C. Anything deeper sounds muddy, and is lost on a phone.
+const LOWEST_HZ = 261.63;
+const OCTAVES = 3;
+// Long routes stay on the last note, as higher ones would get shrill.
+const HIGHEST = OCTAVES * SCALE.length;
+// High notes carry further, so each octave is played softer.
+const SOFTER = 0.8;
 
-// `start` is how many steps of the scale above the lowest note a packet starts.
-const HIGH = { start: 10, seconds: 2.4, gain: 0.13 };
-const MIDDLE = { start: 5, seconds: 3, gain: 0.17 };
-const LOW = { start: 0, seconds: 3.4, gain: 0.2 };
-const SHORT = { start: 5, seconds: 0.5, gain: 0.08 };
-const PARTS = { advert: HIGH, 'group-text': MIDDLE, 'group-data': MIDDLE, text: LOW };
+const LONG = { seconds: 2.8, gain: 0.17 };
+const SHORT = { seconds: 0.5, gain: 0.08 };
+const TOUCH = { advert: LONG, 'group-text': LONG, 'group-data': LONG, text: LONG };
 
 // What makes it a piano: a struck string also sounds at multiples of its pitch,
 // each fainter and sooner gone than the one before. Being stiff, it sounds them
@@ -37,6 +38,7 @@ export class Sound {
     this.level = 0;
     this.playing = 0;
     this.last = new Map();
+    this.octaves = new WeakMap();
     this.label();
     button.addEventListener('click', () => this.next());
   }
@@ -54,7 +56,7 @@ export class Sound {
     context
       .resume()
       // So that the level can be judged at once.
-      .then(() => this.hop('group-text', 0))
+      .then(() => this.hop({ type: 'text' }, 0))
       .catch(console.error);
   }
 
@@ -74,18 +76,20 @@ export class Sound {
   }
 
   // Plays the note for a packet's hop number `step`, from 0.
-  hop(type, step) {
+  hop(packet, step) {
     if (!this.level || this.context.state !== 'running' || this.playing >= MAX_NOTES) return;
-    const part = PARTS[type] ?? SHORT;
-    const note = part.start + Math.min(step, MAX_STEP);
+    if (!this.octaves.has(packet)) this.octaves.set(packet, Math.floor(Math.random() * OCTAVES));
+    const octave = this.octaves.get(packet);
+    const { seconds, gain } = TOUCH[packet.type] ?? SHORT;
+    const note = Math.min(octave * SCALE.length + step, HIGHEST);
     const now = this.context.currentTime;
     if (now - (this.last.get(note) ?? -Infinity) < REPEAT_SECONDS) return;
     this.last.set(note, now);
     const semitones = 12 * Math.floor(note / SCALE.length) + SCALE[note % SCALE.length];
-    this.strike(LOWEST_HZ * 2 ** (semitones / 12), part);
+    this.strike(LOWEST_HZ * 2 ** (semitones / 12), seconds, gain * SOFTER ** octave);
   }
 
-  strike(pitch, { seconds, gain }) {
+  strike(pitch, seconds, gain) {
     this.playing += 1;
     const strings = OVERTONES.map((loudness, i) => {
       const n = i + 1;
