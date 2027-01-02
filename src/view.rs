@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::advert::Role;
 use crate::hex;
-use crate::packet::{PathHash, PayloadType, Route};
+use crate::packet::{PathHash, Route};
 use crate::store::{Filter, Millis, Node, PublicKey, Reception};
 
 /// Every length a path or a trace can have for a hash.
@@ -91,15 +91,19 @@ pub fn resolve(hash: &PathHash, forwarders: &[PublicKey]) -> Result<PublicKey, u
 pub struct FilterQuery {
     pub nodes: Vec<String>,
     pub senders: Vec<String>,
+    /// The types of packets to see, by name. `None` is all of them.
+    pub types: Option<Vec<String>>,
 }
 
 impl FilterQuery {
-    pub fn len(&self) -> usize {
-        self.nodes.len() + self.senders.len()
+    /// The length of its longest list.
+    pub fn longest(&self) -> usize {
+        let types = self.types.as_ref().map_or(0, Vec::len);
+        self.nodes.len().max(self.senders.len()).max(types)
     }
 
     pub fn is_empty(&self) -> bool {
-        self.len() == 0
+        self.nodes.is_empty() && self.senders.is_empty() && self.types.is_none()
     }
 
     /// Finds what identifies each node in a packet. A hash it shares with
@@ -108,7 +112,8 @@ impl FilterQuery {
         let mut filter = Filter {
             hashes: Vec::new(),
             senders: self.senders.clone(),
-            active: !self.is_empty(),
+            active: !(self.nodes.is_empty() && self.senders.is_empty()),
+            types: self.types.clone(),
         };
         for node in nodes {
             let key = hex::encode(&node.public_key);
@@ -171,7 +176,7 @@ impl ReceptionView {
             observer: reception.observer,
             sender: reception.sender.clone(),
             packet: hex::encode(&packet.event.0),
-            payload_type: type_name(packet.payload_type),
+            payload_type: packet.payload_type.name(),
             route: match packet.route {
                 Route::Flood { .. } => "flood",
                 Route::Direct { .. } => "direct",
@@ -184,25 +189,6 @@ impl ReceptionView {
 }
 
 /// The names the page has a label and color for.
-fn type_name(payload_type: PayloadType) -> &'static str {
-    match payload_type {
-        PayloadType::Request => "request",
-        PayloadType::Response => "response",
-        PayloadType::TextMessage => "text",
-        PayloadType::Ack => "ack",
-        PayloadType::Advert => "advert",
-        PayloadType::GroupText => "group-text",
-        PayloadType::GroupData => "group-data",
-        PayloadType::AnonRequest => "anon-request",
-        PayloadType::Path => "path",
-        PayloadType::Trace => "trace",
-        PayloadType::Multipart => "multipart",
-        PayloadType::Control => "control",
-        PayloadType::RawCustom => "raw-custom",
-        PayloadType::Reserved(_) => "unknown",
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -262,7 +248,7 @@ mod tests {
             let nodes_wanted = vec![hex::encode(&nodes[n].public_key)];
             let query = FilterQuery {
                 nodes: nodes_wanted,
-                senders: Vec::new(),
+                ..FilterQuery::default()
             };
             query.resolve(&nodes, &forwarders)
         };

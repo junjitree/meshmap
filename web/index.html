@@ -51,17 +51,27 @@
         </button>
       </div>
       <div id="filter" role="search">
-        <input
-          type="search"
-          id="search"
-          placeholder="Filter by node or name"
-          aria-label="Filter by node or name"
-          autocomplete="off"
-          spellcheck="false"
-        />
+        <div class="row">
+          <input
+            type="search"
+            id="search"
+            placeholder="Filter by node or name"
+            aria-label="Filter by node or name"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button type="button" id="more-filters" aria-controls="options">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 2.5h13L9.5 8.5v5l-3-1.5V8.5z" /></svg>
+          </button>
+        </div>
         <ul id="results" hidden></ul>
         <div id="picks" hidden></div>
-        <div id="roles" role="group" aria-label="Show on the map"></div>
+        <div id="options">
+          <h2 id="packets-label">Packets</h2>
+          <div id="types" class="switches" role="group" aria-labelledby="packets-label"></div>
+          <h2 id="nodes-label">Nodes on the map</h2>
+          <div id="roles" class="switches" role="group" aria-labelledby="nodes-label"></div>
+        </div>
       </div>
       <section id="feed" role="tabpanel" aria-labelledby="tab-feed" tabindex="0">
         <p class="empty" id="empty">Waiting for packets…</p>

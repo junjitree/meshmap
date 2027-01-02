@@ -4,7 +4,7 @@ import { recall, remember } from '/storage.js';
 
 const STORED = 'panel-hidden';
 // As in the style sheet: the panel is then at the bottom, under the time bar.
-const NARROW = matchMedia('(max-width: 760px)');
+export const NARROW = matchMedia('(max-width: 760px)');
 
 // The space that an element keeps from the edge of the page.
 function gap(element) {

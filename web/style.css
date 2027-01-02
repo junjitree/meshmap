@@ -367,30 +367,55 @@ body.ready :is(#side, #bar, #notice, #panel svg, .maplibregl-ctrl-top-right, .ma
   color: var(--muted);
 }
 
-#roles {
+#filter .row {
+  display: flex;
+  gap: 6px;
+}
+#search {
+  flex: 1;
+  min-width: 0;
+}
+#more-filters[aria-expanded='true'] {
+  background: var(--line);
+}
+#more-filters.on {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+#options h2 {
+  margin: 8px 0 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.switches {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 6px;
-  margin-top: 8px;
+}
+.switches button {
+  min-width: 0;
+  padding: 4px 2px;
+  font-size: 12px;
+  line-height: 1.3;
+}
+#types button {
+  min-height: 30px;
+}
+.switches button[aria-pressed='false'] {
+  border-style: dashed;
+  background: none;
+  color: var(--muted);
 }
 #roles button {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 1px;
-  min-width: 0;
-  padding: 4px 2px;
-  font-size: 12px;
-  line-height: 1.3;
 }
 #roles svg {
   width: 20px;
   height: 18px;
-}
-#roles button[aria-pressed='false'] {
-  border-style: dashed;
-  background: none;
-  color: var(--muted);
 }
 #roles button[aria-pressed='false'] svg {
   filter: grayscale(1);
@@ -713,7 +738,8 @@ body.stopped .when-playing {
   #filter {
     padding: 6px 8px;
   }
-  button {
+  button,
+  #types button {
     min-height: 44px;
   }
   .maplibregl-ctrl-top-right .maplibregl-ctrl {

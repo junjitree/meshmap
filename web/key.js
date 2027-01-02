@@ -1,6 +1,7 @@
 // What the colors and shapes mean, and the panel that explains them.
 
 import { recall, remember } from '/storage.js';
+import { buildSwitches } from '/switches.js';
 
 export const TYPES = {
   advert: ['Advert', '#e5b568', 'a node announcing its name and role'],
@@ -48,6 +49,7 @@ const hidden = new Set(recall(HIDDEN) ?? []);
 
 export const nextColor = () => PALETTE[next++ % PALETTE.length];
 export const colorOf = (packet) => (byType ? TYPES[packet.type][1] : packet.color);
+export const hidesAny = () => hidden.size > 0;
 export const isHidden = (role) => hidden.has(role);
 export const roleColor = (role) => ROLES[role][0];
 export const isQuiet = (role, age) => age >= ROLES[role][1];
@@ -113,23 +115,13 @@ function item(icon, name, detail) {
   return li;
 }
 
-// A button for each kind of node, to show or hide it on the map.
-export function buildRoles(row, onChange) {
-  const buttons = KNOWN_ROLES.map((role) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.append(shape(role), ROLES[role][2]);
-    const mark = () => button.setAttribute('aria-pressed', !hidden.has(role));
-    mark();
-    button.addEventListener('click', () => {
-      if (!hidden.delete(role)) hidden.add(role);
-      remember(HIDDEN, [...hidden]);
-      mark();
-      onChange();
-    });
-    return button;
+// Switches to show or hide each kind of node on the map.
+export function buildRoles(row, changed) {
+  const items = KNOWN_ROLES.map((role) => ({ id: role, content: [shape(role), ROLES[role][2]] }));
+  buildSwitches(row, items, hidden, () => {
+    remember(HIDDEN, [...hidden]);
+    changed();
   });
-  row.append(...buttons);
 }
 
 function section(title, items, note) {

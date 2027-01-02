@@ -21,7 +21,8 @@ approved design and the charcoal look already in `corescope/`.
   stored or shown.
 - The packet list and key are a card over the map that slides away. The map is
   drawn behind it at full size, so hiding it moves nothing.
-- Each kind of node can be hidden from the map, below the filter.
+- Switches below the filter: groups of packet types, which count everywhere like
+  the filter, and kinds of nodes, which only change what the map draws.
 - Sound, off until turned on: a piano note per hop, each higher than the last, in
   a random octave for each packet, none below middle C. Branches at the same hop
   play a chord.

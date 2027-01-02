@@ -1,8 +1,25 @@
-// Which nodes and senders to show packets for, and the controls to pick them.
+// Which packets to show, by node, sender and type, and the controls for that.
+
+import { TYPES } from '/key.js';
+import { recall, remember } from '/storage.js';
+import { buildSwitches } from '/switches.js';
 
 const MAX_RESULTS = 8;
 // As many as the server takes.
 const MAX_PICKS = 20;
+
+// There are too many types for a switch each.
+const GROUPS = new Map([
+  ['Adverts', ['advert']],
+  ['Channel', ['group-text', 'group-data']],
+  ['Direct', ['text']],
+]);
+const grouped = [...GROUPS.values()].flat();
+GROUPS.set(
+  'Other',
+  Object.keys(TYPES).filter((type) => !grouped.includes(type)),
+);
+const TYPES_OFF = 'hidden-packets';
 
 const button = (className, ...content) => {
   const element = document.createElement('button');
@@ -18,6 +35,13 @@ export class Filter {
     Object.assign(this, { nodes, loadSenders, changed });
     this.picks = new Map();
     this.senders = [];
+    // The groups of types that are turned off.
+    this.off = new Set(recall(TYPES_OFF) ?? []);
+    const switches = [...GROUPS.keys()].map((name) => ({ id: name, content: [name] }));
+    buildSwitches(root.querySelector('#types'), switches, this.off, () => {
+      remember(TYPES_OFF, [...this.off]);
+      this.changed();
+    });
     this.chips = root.querySelector('#picks');
     this.input = root.querySelector('#search');
     this.results = root.querySelector('#results');
@@ -34,19 +58,27 @@ export class Filter {
     this.results.addEventListener('pointerdown', (e) => e.preventDefault());
   }
 
+  // Whether anything is left out.
   get active() {
-    return this.picks.size > 0;
+    return this.picks.size > 0 || this.off.size > 0;
+  }
+
+  // The types to show, or null for all.
+  get types() {
+    if (!this.off.size) return null;
+    return [...GROUPS].flatMap(([name, types]) => (this.off.has(name) ? [] : types));
   }
 
   // The picked nodes, or null when every node counts.
   get keys() {
-    if (!this.active) return null;
+    if (!this.picks.size) return null;
     return new Set([...this.picks.values()].flatMap(({ node }) => node ?? []));
   }
 
   // The same rule as `FilterQuery::resolve` on the server.
-  matches({ hops, sender }) {
-    if (!this.active) return true;
+  matches({ hops, sender, type }) {
+    if (this.types && !this.types.includes(type)) return false;
+    if (!this.picks.size) return true;
     const picks = [...this.picks.values()];
     return picks.some(({ node, name }) => {
       if (!node) return sender === name;
@@ -61,6 +93,7 @@ export class Filter {
     const filter = {
       nodes: picks.flatMap(({ node }) => node ?? []),
       senders: picks.flatMap(({ name }) => name ?? []),
+      types: this.types,
     };
     return `&filter=${encodeURIComponent(JSON.stringify(filter))}`;
   }
@@ -85,9 +118,11 @@ export class Filter {
     return node ? (this.nodes.get(node)?.name ?? node.slice(0, 8)) : `“${name}”`;
   }
 
-  // What is picked, in words.
+  // What is shown, in words.
   get summary() {
-    return [...this.picks.values()].map((pick) => this.label(pick)).join(', ');
+    const shown = [...GROUPS.keys()].filter((name) => !this.off.has(name));
+    const types = this.off.size ? [shown.join(' + ') || 'No packets'] : [];
+    return [...types, ...[...this.picks.values()].map((pick) => this.label(pick))].join(', ');
   }
 
   refresh() {

@@ -99,6 +99,26 @@ impl PayloadType {
             other => Self::Reserved(other),
         }
     }
+
+    /// What the page and the store call it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Request => "request",
+            Self::Response => "response",
+            Self::TextMessage => "text",
+            Self::Ack => "ack",
+            Self::Advert => "advert",
+            Self::GroupText => "group-text",
+            Self::GroupData => "group-data",
+            Self::AnonRequest => "anon-request",
+            Self::Path => "path",
+            Self::Trace => "trace",
+            Self::Multipart => "multipart",
+            Self::Control => "control",
+            Self::RawCustom => "raw-custom",
+            Self::Reserved(_) => "unknown",
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]

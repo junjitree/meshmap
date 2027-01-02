@@ -21,7 +21,7 @@ use crate::view::{FilterQuery, NodeView, ReceptionView};
 
 /// Most bars the activity chart can ask for.
 const MAX_SLOTS: u16 = 400;
-/// Most nodes and names one filter can have.
+/// Most nodes, names or types one filter can have.
 const MAX_FILTER: usize = 20;
 /// Longest time one activity chart can cover: a week.
 const MAX_SPAN: Millis = 7 * 24 * 60 * 60 * 1000;
@@ -91,6 +91,7 @@ const ASSETS: &[(&str, &str, &[u8])] = &[
     ("/playback.js", JS, include_bytes!("../web/playback.js")),
     ("/sound.js", JS, include_bytes!("../web/sound.js")),
     ("/storage.js", JS, include_bytes!("../web/storage.js")),
+    ("/switches.js", JS, include_bytes!("../web/switches.js")),
     ("/timeline.js", JS, include_bytes!("../web/timeline.js")),
     (
         "/map-style.json",
@@ -177,7 +178,7 @@ fn parse_filter(text: Option<&str>) -> Option<FilterQuery> {
         Some(text) => serde_json::from_str(text).ok()?,
         None => FilterQuery::default(),
     };
-    (query.len() <= MAX_FILTER).then_some(query)
+    (query.longest() <= MAX_FILTER).then_some(query)
 }
 
 fn resolve_filter(query: &FilterQuery, store: &Store) -> rusqlite::Result<Filter> {

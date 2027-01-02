@@ -41,7 +41,8 @@ pub struct Reception {
 }
 
 /// Which receptions count: those through any of these nodes, or that say they
-/// are from any of these names. An empty filter lets everything through.
+/// are from any of these names, if they are also of one of these types. An empty
+/// filter lets everything through.
 #[derive(Debug, Clone, Default)]
 pub struct Filter {
     /// Hashes that name one of the nodes and no other, in hex.
@@ -49,6 +50,8 @@ pub struct Filter {
     pub senders: Vec<String>,
     /// Set if nodes or names were asked for, even if none can match.
     pub active: bool,
+    /// By name. `None` is every type.
+    pub types: Option<Vec<String>>,
 }
 
 /// Which receptions to read.
@@ -60,16 +63,22 @@ pub enum Window {
     Before(Millis),
 }
 
-/// Whether a reception passes a [`Filter`], given its `params` as ?3 to ?5.
-const MATCHES: &str = "(NOT ?3
+/// Whether a reception passes a [`Filter`], given its `params` as ?3 to ?6.
+const MATCHES: &str = "(?6 IS NULL OR type IN (SELECT value FROM json_each(?6)))
+    AND (NOT ?3
     OR sender IN (SELECT value FROM json_each(?5))
     OR EXISTS (SELECT 1 FROM hops WHERE reception = receptions.id
                AND hash IN (SELECT value FROM json_each(?4))))";
 
 impl Filter {
-    fn params(&self) -> (bool, String, String) {
+    fn params(&self) -> (bool, String, String, Option<String>) {
         let list = |names: &[String]| serde_json::Value::from(names.to_vec()).to_string();
-        (self.active, list(&self.hashes), list(&self.senders))
+        (
+            self.active,
+            list(&self.hashes),
+            list(&self.senders),
+            self.types.as_deref().map(list),
+        )
     }
 }
 
@@ -109,6 +118,7 @@ impl Store {
                 time INTEGER NOT NULL,
                 observer INTEGER NOT NULL REFERENCES observers(id),
                 event BLOB NOT NULL,
+                type TEXT NOT NULL,
                 raw BLOB NOT NULL,
                 sender TEXT,
                 UNIQUE (observer, event, raw)
@@ -155,9 +165,16 @@ impl Store {
             |row| row.get(0),
         )?;
         let added = self.db.execute(
-            "INSERT OR IGNORE INTO receptions (time, observer, event, raw, sender)
-             VALUES (?1, ?2, ?3, ?4, ?5)",
-            params![time, observer, packet.event.0, packet.keepable(raw), sender],
+            "INSERT OR IGNORE INTO receptions (time, observer, event, type, raw, sender)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![
+                time,
+                observer,
+                packet.event.0,
+                packet.payload_type.name(),
+                packet.keepable(raw),
+                sender
+            ],
         )?;
         if added == 0 {
             return Ok(None);
@@ -256,8 +273,8 @@ impl Store {
              WHERE time >= ?1 AND time < ?2 AND {MATCHES}
              ORDER BY time {order}, id {order} LIMIT {PAGE_SIZE} + 1"
         ))?;
-        let (active, hashes, senders) = filter.params();
-        let mut rows = query.query(params![from, to, active, hashes, senders])?;
+        let (active, hashes, senders, types) = filter.params();
+        let mut rows = query.query(params![from, to, active, hashes, senders, types])?;
         let mut page = Vec::new();
         for _ in 0..PAGE_SIZE {
             let Some(row) = rows.next()? else {
@@ -302,11 +319,13 @@ impl Store {
         let mut counts = vec![0; usize::from(slots)];
         let span = (to - from).max(1);
         let mut query = self.db.prepare_cached(&format!(
-            "SELECT (time - ?1) * ?7 / ?6, COUNT(DISTINCT event) FROM receptions
+            "SELECT (time - ?1) * ?8 / ?7, COUNT(DISTINCT event) FROM receptions
              WHERE time >= ?1 AND time < ?2 AND {MATCHES} GROUP BY 1"
         ))?;
-        let (active, hashes, senders) = filter.params();
-        let mut rows = query.query(params![from, to, active, hashes, senders, span, slots])?;
+        let (active, hashes, senders, types) = filter.params();
+        let mut rows = query.query(params![
+            from, to, active, hashes, senders, types, span, slots
+        ])?;
         while let Some(row) = rows.next()? {
             counts[usize::from(row.get::<_, u16>(0)?)] = row.get(1)?;
         }
@@ -528,6 +547,7 @@ mod tests {
                 hashes: hashes.iter().map(|h| h.to_string()).collect(),
                 senders: senders.iter().map(|s| s.to_string()).collect(),
                 active: true,
+                types: None,
             };
             let counts = store.activity(0, 4, 4, &filter).unwrap();
             let window = Window::Forward { from: 0, to: 4 };
@@ -549,5 +569,34 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM hops", [], |row| row.get(0))
             .unwrap();
         assert_eq!(left, 1);
+    }
+
+    #[test]
+    fn filters_by_type_and_hop_together() {
+        let store = Store::in_memory().unwrap();
+        // The header's type: a request, then a group text, then another request.
+        record(&store, 1, &[0x01, 1, 0xA1, 7]);
+        record(&store, 2, &[0x15, 1, 0xA1, 7]);
+        record(&store, 3, &[0x01, 1, 0xB2, 7]);
+        let found = |types: Option<&[&str]>, hash: Option<&str>| {
+            let filter = Filter {
+                hashes: hash.iter().map(|h| h.to_string()).collect(),
+                active: hash.is_some(),
+                types: types.map(|names| names.iter().map(|n| n.to_string()).collect()),
+                ..Filter::default()
+            };
+            let counts = store.activity(0, 4, 4, &filter).unwrap();
+            let window = Window::Forward { from: 0, to: 4 };
+            let (times, _) = times(store.receptions(window, &filter).unwrap());
+            let charted: Vec<Millis> = (0..4).filter(|t| counts[*t as usize] > 0).collect();
+            assert_eq!(times, charted, "the chart and the list must agree");
+            times
+        };
+        assert_eq!(found(None, None), [1, 2, 3]);
+        assert_eq!(found(Some(&["request"]), None), [1, 3]);
+        assert_eq!(found(Some(&["request"]), Some("a1")), [1]);
+        assert_eq!(found(Some(&["request", "group-text"]), Some("a1")), [1, 2]);
+        // Every type turned off is not the same as no choice.
+        assert_eq!(found(Some(&[]), None), [0; 0]);
     }
 }

@@ -2,11 +2,12 @@
 
 import { Feed, clockTime } from '/feed.js';
 import { Filter } from '/filter.js';
-import { buildKey, buildRoles } from '/key.js';
+import { buildKey, buildRoles, hidesAny } from '/key.js';
 import { LiveMap } from '/live-map.js';
-import { Panel } from '/panel.js';
+import { NARROW, Panel } from '/panel.js';
 import { Playback } from '/playback.js';
 import { Sound } from '/sound.js';
+import { recall, remember } from '/storage.js';
 import { Timeline } from '/timeline.js';
 
 const MINUTE = 60 * 1000;
@@ -44,6 +45,7 @@ async function start() {
     changed: () => {
       showFiltered(filter, panel);
       map.focus = filter.keys;
+      markOptions(filter);
       $('empty').textContent = filter.active ? 'No packets match yet.' : 'Waiting for packets…';
       playback.reload().catch(console.error);
       timeline.refresh();
@@ -72,7 +74,13 @@ async function start() {
     cover: () => panel.cover,
     reached: (packet, step) => sound.hop(packet, step),
   });
-  buildRoles($('roles'), () => map.draw());
+  buildRoles($('roles'), () => {
+    markOptions(filter);
+    map.draw();
+  });
+  startOptions();
+  markOptions(filter);
+  showFiltered(filter, panel);
   buildKey($('key'), () => {
     feed.refresh();
     map.draw();
@@ -193,6 +201,32 @@ function showClock(playback) {
   const date = today ? '' : ` ${new Date(time).toLocaleDateString([], { day: 'numeric', month: 'short' })}`;
   day.textContent = (playback.live ? 'Live' : playback.paused ? 'Paused' : 'Replay') + date;
   $('clock').replaceChildren(clockTime(time), day);
+}
+
+const OPTIONS_OPEN = 'filters-open';
+
+// The switches take up much of a phone, so there they start closed.
+function startOptions() {
+  let open = recall(OPTIONS_OPEN) ?? !NARROW.matches;
+  const show = () => {
+    $('options').hidden = !open;
+    $('more-filters').setAttribute('aria-expanded', open);
+  };
+  show();
+  $('more-filters').addEventListener('click', () => {
+    open = !open;
+    remember(OPTIONS_OPEN, open);
+    show();
+  });
+}
+
+// Tells from the button that a switch is off, as they can be out of sight.
+function markOptions(filter) {
+  const some = filter.off.size > 0 || hidesAny();
+  $('more-filters').classList.toggle('on', some);
+  for (const attribute of ['aria-label', 'title']) {
+    $('more-filters').setAttribute(attribute, some ? 'Filters, some are off' : 'Filters');
+  }
 }
 
 // Says what is picked, while the panel that lists it is hidden.
