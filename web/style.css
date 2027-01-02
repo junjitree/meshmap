@@ -255,9 +255,49 @@ button svg {
 #feed-list time {
   margin-left: auto;
 }
+#feed-list .head > span,
+#feed-list .route > span:not(.link) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#feed-list .head b {
+  flex: none;
+}
 #feed-list .route {
+  display: flex;
+  font-size: 14px;
   margin: 2px 0 0;
+  white-space: nowrap;
+}
+#feed-list .route .link {
+  flex: none;
+  white-space: pre;
+}
+#feed-list .route.open {
+  display: block;
+  white-space: normal;
   overflow-wrap: anywhere;
+}
+#feed-list .route.open > span {
+  white-space: pre-wrap;
+}
+#feed-list .route button {
+  flex: none;
+  position: relative;
+  min-height: 0;
+  padding: 0 7px;
+  border-radius: 6px;
+  color: var(--muted);
+  line-height: inherit;
+  border: 0;
+}
+/* A bigger target than it looks, for fingers. */
+#feed-list .route button::after {
+  content: '';
+  position: absolute;
+  inset: -10px -8px;
 }
 #feed-list .route .gap {
   color: var(--muted);

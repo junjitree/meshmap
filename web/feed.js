@@ -9,6 +9,9 @@ const MINUTE = 60 * 1000;
 const clock = new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
 export const clockTime = (time) => clock.format(time);
 
+const ROUTE_FONT = "14px 'Instrument Sans', system-ui, sans-serif";
+const ruler = document.createElement('canvas').getContext('2d');
+
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 export class Feed {
@@ -16,6 +19,8 @@ export class Feed {
     this.list = list;
     this.nodes = nodes;
     this.clear();
+    // How much of a route fits on its line depends on the width.
+    new ResizeObserver(() => this.refresh()).observe(list);
   }
 
   clear() {
@@ -62,11 +67,17 @@ export class Feed {
     head.append(dot(colorOf(packet)), name, this.summary(packet), time);
     const route = document.createElement('p');
     route.className = 'route';
-    this.writeRoute(route, best);
+    this.writeRoute(route, packet);
     packet.row.replaceChildren(head, route);
   }
 
   summary({ best, observers }) {
+    const summary = document.createElement('span');
+    summary.textContent = this.summaryText(best, observers);
+    return summary;
+  }
+
+  summaryText(best, observers) {
     // An advert's first hop is the sender, which relays nothing.
     const relays = best.done - (best.type === 'advert' && best.done ? 1 : 0);
     const parts = [];
@@ -77,24 +88,56 @@ export class Feed {
     return parts.join(', ');
   }
 
-  writeRoute(element, { route, hops, done }) {
+  // One line. A route too long for it shows its ends, and a button for the rest.
+  writeRoute(element, packet) {
+    const { route, hops, done } = packet.best;
     if (!hops.length) {
       element.textContent = route === 'direct' ? 'On its last hop' : 'Straight from the sender';
       return;
     }
-    if (route === 'direct' && !done) element.append('Next: ');
-    hops.forEach((hop, index) => {
-      if (index) element.append(route === 'trace' && index === done ? ' ⋯ ' : ' › ');
-      element.append(this.hopName(hop));
+    const names = hops.map((hop) => this.hopName(hop));
+    const parts = names.flatMap((name, index) => {
+      if (!index) return [name];
+      return [this.link(route === 'trace' && index === done ? ' ⋯ ' : ' › '), name];
     });
+    if (route === 'direct' && !done) parts.unshift(this.link('Next: '));
+    element.classList.toggle('open', Boolean(packet.open));
+    ruler.font = ROUTE_FONT;
+    const text = parts.map((part) => part.textContent).join('');
+    const hidden = names.length - 2;
+    if (!packet.open && hidden > 0 && ruler.measureText(text).width > this.list.clientWidth) {
+      const more = document.createElement('button');
+      more.type = 'button';
+      more.textContent = `+${hidden}`;
+      more.setAttribute('aria-label', `Show ${plural(hidden, 'more repeater')}`);
+      more.addEventListener('click', () => {
+        packet.open = true;
+        this.render(packet);
+      });
+      const first = parts.indexOf(names[0]) + 1;
+      parts.splice(first, parts.length - first - 1, this.link(' › '), more, this.link(' › '));
+    }
+    element.append(...parts);
+  }
+
+  link(text) {
+    const link = document.createElement('span');
+    link.className = 'link';
+    link.textContent = text;
+    return link;
   }
 
   hopName(hop) {
-    if (hop.kind === 'node') return this.nodes.get(hop.key)?.name ?? hop.key.slice(0, 8);
-    const gap = document.createElement('span');
-    gap.className = 'gap';
-    gap.textContent = hop.kind === 'unknown' ? `unknown ${hop.hash}` : `one of ${hop.matches} (${hop.hash})`;
-    return gap;
+    const name = document.createElement('span');
+    if (hop.kind === 'node') {
+      name.textContent = this.nodes.get(hop.key)?.name ?? hop.key.slice(0, 8);
+      // In case the line is too short for it.
+      name.title = name.textContent;
+      return name;
+    }
+    name.className = 'gap';
+    name.textContent = hop.kind === 'unknown' ? `unknown ${hop.hash}` : `one of ${hop.matches} (${hop.hash})`;
+    return name;
   }
 
   // Different packets in the minute up to `now`.
