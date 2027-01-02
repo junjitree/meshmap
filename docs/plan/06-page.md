@@ -26,6 +26,9 @@ approved design and the charcoal look already in `corescope/`.
 - Sound, off until turned on: a piano note per hop, each higher than the last, in
   a random octave for each packet, none below middle C. Branches at the same hop
   play a chord.
+- Each packet in the list can be played again, alone on the map: every copy in
+  the order it was heard, with long waits shortened. Other packets and
+  nodes are hidden meanwhile.
 - Rewind bar with a traffic chart. Live and replayed packets use the same
   drawing code.
 - Works at phone width, and with reduced motion shows routes without animation.

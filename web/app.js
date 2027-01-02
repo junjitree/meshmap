@@ -60,7 +60,13 @@ async function start() {
   });
   const sound = new Sound($('sound'));
   const pick = (choice) => filter.toggle(choice);
-  const feed = new Feed($('feed-list'), nodes, pick);
+  const feed = new Feed($('feed-list'), nodes, {
+    pick,
+    replay: (packet) => {
+      map.replay(packet, () => feed.markReplayed(null));
+      feed.markReplayed(packet);
+    },
+  });
   const map = new LiveMap({
     container: 'map',
     canvas: $('overlay'),

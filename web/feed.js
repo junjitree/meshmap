@@ -1,6 +1,6 @@
 // The list of recent packets. Every copy of a packet shares one row.
 
-import { TYPES, colorOf, dot, nextColor } from '/key.js';
+import { TYPES, colorOf, dot, icon, nextColor } from '/key.js';
 
 const KEPT = 600;
 const SHOWN = 60;
@@ -19,9 +19,10 @@ const ruler = document.createElement('canvas').getContext('2d');
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 export class Feed {
-  // `pick` is called with a node or name that was pressed.
-  constructor(list, nodes, pick) {
-    Object.assign(this, { list, nodes, pick });
+  // `pick` is called with a node or name that was pressed, and `replay` with a
+  // packet to play again.
+  constructor(list, nodes, { pick, replay }) {
+    Object.assign(this, { list, nodes, pick, replay });
     this.clear();
     // How much of a route fits on its line depends on the width.
     new ResizeObserver(() => this.refresh()).observe(list);
@@ -36,14 +37,14 @@ export class Feed {
   add(reception) {
     let packet = this.packets.get(reception.packet);
     if (!packet) {
-      packet = { type: reception.type, color: nextColor(), time: reception.time, copies: 0, observers: new Set() };
+      packet = { type: reception.type, color: nextColor(), time: reception.time, copies: [], observers: new Set() };
       packet.row = document.createElement('li');
       this.packets.set(reception.packet, packet);
       this.list.prepend(packet.row);
       if (this.list.children.length > SHOWN) this.list.lastElementChild.remove();
       if (this.packets.size > KEPT) this.packets.delete(this.packets.keys().next().value);
     }
-    packet.copies += 1;
+    packet.copies.push(reception);
     packet.observers.add(reception.observer);
     // The longest way it is known to have come, or else has left to go.
     const best = packet.best;
@@ -69,10 +70,29 @@ export class Feed {
     time.dateTime = new Date(packet.time).toISOString();
     time.textContent = clockTime(packet.time);
     head.append(dot(colorOf(packet)), name, this.summary(packet), time);
+    if (best.hops.length) head.append(this.replayButton(packet));
     const route = document.createElement('p');
     route.className = 'route';
     this.writeRoute(route, packet);
     packet.row.replaceChildren(head, route);
+  }
+
+  replayButton(packet) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'replay';
+    button.title = 'Play again';
+    button.setAttribute('aria-label', `Play ${TYPES[packet.type][0].toLowerCase()} again`);
+    button.append(icon('M4 2.5v11l9-5.5z'));
+    button.addEventListener('click', () => this.replay(packet));
+    return button;
+  }
+
+  // Marks the row of the packet being played again, or none.
+  markReplayed(packet) {
+    this.replayed?.row.classList.remove('replayed');
+    this.replayed = packet;
+    packet?.row.classList.add('replayed');
   }
 
   summary({ best, observers }) {

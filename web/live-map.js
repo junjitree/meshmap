@@ -9,6 +9,8 @@ const HOP_BASE_MS = 300;
 const HOP_MS_PER_KM = 100;
 const HOP_MAX_MS = 1800;
 const FADE_MS = 420;
+// The longest wait between the first and last copy when a packet is played again.
+const REPLAY_MS = 6000;
 const RING_MS = 750;
 const LABEL_MS = 2200;
 const LABEL_PX = 14;
@@ -56,6 +58,8 @@ export class LiveMap {
     // Animation time, which stops while paused and runs faster in a replay.
     this.time = 0;
     this.rate = 1;
+    // While a packet is played again: when that ends, and the nodes it passed.
+    this.solo = null;
     this.lastFrame = performance.now();
     this.still = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -101,14 +105,18 @@ export class LiveMap {
 
   frame(time) {
     // A tab in the background gets no frames, so cap the jump on return.
-    this.time += Math.min(time - this.lastFrame, 1000) * this.rate;
+    // Playing one again works during a pause too.
+    const rate = this.solo ? 1 : this.rate;
+    this.time += Math.min(time - this.lastFrame, 1000) * rate;
     this.lastFrame = time;
     const active = this.hops.length || this.rings.length || this.labelled;
-    if (active && this.rate) this.draw();
+    if (active && rate) this.draw();
+    if (this.solo && this.time >= this.solo.until) this.endSolo();
     requestAnimationFrame((t) => this.frame(t));
   }
 
   clear() {
+    this.endSolo();
     this.hops = [];
     this.rings = [];
     this.hitAt.clear();
@@ -118,23 +126,51 @@ export class LiveMap {
   // Animates one reception. `packet.reached` remembers what its earlier copies
   // drew, so that a flood only shows each hop once, in order.
   play(packet, reception) {
+    if (!this.solo) this.animate(packet, reception, this.time);
+  }
+
+  // Plays all copies of a packet again, in the order they were heard. Waits
+  // between them are shortened alike if they take too long. Other packets and
+  // nodes are not drawn meanwhile. `ended` is called after, or when something cuts it off.
+  replay({ type, color, copies }, ended) {
+    this.clear();
+    const packet = { type, color };
+    const inOrder = copies.toSorted((a, b) => a.time - b.time);
+    const first = inOrder[0].time;
+    const scale = Math.min(1, REPLAY_MS / (inOrder.at(-1).time - first || 1));
+    for (const copy of inOrder) this.animate(packet, copy, this.time + (copy.time - first) * scale);
+    const last = Math.max(this.time, ...packet.reached.values());
+    const keys = new Set(copies.flatMap(({ hops }) => hops.map(({ key }) => key)));
+    this.solo = { until: last + RING_MS, ended, keys };
+    this.draw();
+  }
+
+  endSolo() {
+    const { solo } = this;
+    if (!solo) return;
+    this.solo = null;
+    this.draw();
+    solo.ended();
+  }
+
+  animate(packet, reception, at) {
     packet.reached ??= new Map();
     packet.drawn ??= new Set();
     const points = this.points(reception);
     const isAhead = (point) => reception.route === 'trace' && point.index >= reception.done;
     points.forEach((to, i) => {
       if (!i) {
-        if (!isAhead(to)) this.reach(packet, to, this.time);
+        if (!isAhead(to)) this.reach(packet, to, at);
         return;
       }
       const from = points[i - 1];
       const kind = isAhead(to) ? 'ahead' : from.ghost || to.ghost ? 'gap' : 'path';
-      const start = Math.max(this.time, packet.reached.get(from.key) ?? 0);
+      const start = Math.max(at, packet.reached.get(from.key) ?? 0);
       const travel = travelTime(from, to);
       const id = `${from.key}>${to.key}>${kind}`;
       if (!packet.drawn.has(id) && this.hops.length < MAX_HOPS) {
         packet.drawn.add(id);
-        this.hops.push({ packet, from, to, kind, travel, start: this.still.matches ? this.time : start });
+        this.hops.push({ packet, from, to, kind, travel, start: this.still.matches ? at : start });
       }
       if (kind !== 'ahead') this.reach(packet, to, start + travel);
     });
@@ -270,9 +306,11 @@ export class LiveMap {
     c.globalAlpha = 1;
   }
 
-  // A picked node shows even when others of its kind are hidden.
+  // A picked node, or one on a route played again, shows even when others of its kind are hidden.
   isShown({ key, role, lat }) {
-    return lat !== null && (!isHidden(role) || Boolean(this.focus?.has(key)));
+    if (lat === null) return false;
+    if (this.solo) return this.solo.keys.has(key);
+    return !isHidden(role) || Boolean(this.focus?.has(key));
   }
 
   // Whether a packet reached the node a moment ago.
@@ -283,7 +321,7 @@ export class LiveMap {
   drawNodes(c, placed) {
     const now = this.now();
     c.lineWidth = 1.8;
-    const isDimmed = (key) => this.focus && !this.focus.has(key) && !this.isHit(key);
+    const isDimmed = (key) => !this.solo && this.focus && !this.focus.has(key) && !this.isHit(key);
     for (const [key, at] of placed) {
       const node = this.nodes.get(key);
       c.save();
@@ -309,7 +347,7 @@ export class LiveMap {
       const hit = this.isHit(key);
       this.labelled ||= hit;
       const { name } = this.nodes.get(key);
-      if (!name || !(hit || all || this.focus?.has(key))) continue;
+      if (!name || !(hit || all || this.solo || this.focus?.has(key))) continue;
       const x = at.x + 12;
       const right = x + c.measureText(name).width;
       // Nodes can be close together, so take the nearest free line, trying

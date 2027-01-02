@@ -467,6 +467,38 @@ body.ready :is(#side, #bar, #notice, #panel svg, .maplibregl-ctrl-top-right, .ma
 #feed-list time {
   margin-left: auto;
 }
+#feed-list .replay {
+  position: relative;
+  align-self: center;
+  min-height: 0;
+  padding: 3px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+}
+/* Keeps the times in line where there is nothing to play. */
+#feed-list time:last-child {
+  margin-right: 28px;
+}
+#feed-list .replay:hover,
+#feed-list .replayed .replay {
+  background: var(--line);
+  color: var(--accent);
+}
+#feed-list .replay svg {
+  width: 14px;
+  height: 14px;
+}
+/* A bigger target than it looks, for fingers. */
+#feed-list .replay::after {
+  content: '';
+  position: absolute;
+  inset: -10px -12px;
+}
+#feed-list .replayed {
+  box-shadow: -8px 0 0 -5px var(--accent);
+}
 #feed-list .head > span,
 #feed-list .chunk > .name,
 #feed-list .chunk > .gap {

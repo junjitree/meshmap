@@ -92,6 +92,13 @@ function drawing(width, attributes) {
   return svg;
 }
 
+// A 16 pixel wide drawing in the color of the text around it.
+export function icon(path) {
+  const svg = drawing(16, { d: path, fill: 'currentColor' });
+  svg.setAttribute('viewBox', '0 0 16 16');
+  return svg;
+}
+
 export const dot = (color) => drawing(12, { d: 'M5 0A5 5 0 1 1 -5 0A5 5 0 1 1 5 0Z', fill: color });
 const shape = (role, opacity = 1) =>
   drawing(20, { d: marker(role), fill: roleColor(role), stroke: ringColor(role), 'stroke-width': 1.8, opacity });
