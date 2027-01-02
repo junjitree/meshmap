@@ -4,8 +4,10 @@ const HOUR = 60 * 60 * 1000;
 const BAR_PX = 6;
 const REFRESH_MS = 30 * 1000;
 const MAX_SLOTS = 400;
-// How finely a time can be picked.
+// How finely a time can be picked with the keyboard.
 const STEPS = 1000;
+// This close to the right end means now.
+const LIVE_PX = 5;
 
 export class Timeline {
   constructor({ root, playback, serverNow, load }) {
@@ -16,22 +18,51 @@ export class Timeline {
     this.span = HOUR;
     this.counts = [];
     this.end = serverNow();
-    this.seek.addEventListener('input', () => {
-      this.dragging = true;
-      this.moveHead(this.seek.value / STEPS);
-      this.describe(this.picked());
+    // The slider is for the keyboard and screen readers. Under a pointer it
+    // would be off by up to half its handle, so the pointer is read directly.
+    this.seek.addEventListener('input', () => this.drag(this.seek.value / STEPS));
+    this.seek.addEventListener('change', () => this.drop());
+    root.addEventListener('pointerdown', (e) => {
+      if (e.button) return;
+      e.preventDefault();
+      root.setPointerCapture(e.pointerId);
+      this.seek.focus({ preventScroll: true });
+      this.drag(this.under(e));
     });
-    this.seek.addEventListener('change', () => {
+    root.addEventListener('pointermove', (e) => {
+      if (root.hasPointerCapture(e.pointerId)) this.drag(this.under(e));
+    });
+    root.addEventListener('pointerup', () => this.drop());
+    root.addEventListener('pointercancel', () => {
       this.dragging = false;
-      if (Number(this.seek.value) === STEPS) playback.goLive();
-      else playback.seek(this.picked());
     });
     new ResizeObserver(() => this.refresh()).observe(this.canvas);
     setInterval(() => this.refresh(), REFRESH_MS);
   }
 
+  // How far along the chart the pointer is, from 0 to 1.
+  under({ clientX }) {
+    const { left, right, width } = this.canvas.getBoundingClientRect();
+    if (clientX > right - LIVE_PX) return 1;
+    return Math.max(0, (clientX - left) / width);
+  }
+
+  drag(at) {
+    this.dragging = true;
+    this.at = at;
+    this.moveHead(at);
+    this.describe(this.picked());
+  }
+
+  drop() {
+    if (!this.dragging) return;
+    this.dragging = false;
+    if (this.at === 1) this.playback.goLive();
+    else this.playback.seek(this.picked());
+  }
+
   picked() {
-    return this.end - this.span * (1 - this.seek.value / STEPS);
+    return this.end - this.span * (1 - this.at);
   }
 
   setHours(hours) {
