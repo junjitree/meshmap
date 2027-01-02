@@ -208,6 +208,10 @@ body.ready :is(#side, #bar, #notice, #panel svg, .maplibregl-ctrl-top-right, .ma
   font-weight: 500;
 }
 
+/* In line with the cards. */
+.maplibregl-ctrl-top-right .maplibregl-ctrl {
+  margin: 12px 12px 0 0;
+}
 .maplibregl-map {
   font: inherit;
 }
@@ -660,6 +664,9 @@ body.stopped .when-playing {
   button,
   #key li label {
     min-height: 44px;
+  }
+  .maplibregl-ctrl-top-right .maplibregl-ctrl {
+    margin: 8px 8px 0 0;
   }
   .maplibregl-ctrl-group button {
     min-height: 0;
