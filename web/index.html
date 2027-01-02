@@ -17,8 +17,28 @@
       <canvas id="overlay" aria-hidden="true"></canvas>
       <header id="summary">
         <h1 id="title">Mesh map</h1>
-        <p id="stats"></p>
+        <dl>
+          <div>
+            <dt>Packets / min</dt>
+            <dd id="per-minute"></dd>
+          </div>
+          <div>
+            <dt>Nodes this hour</dt>
+            <dd id="heard"></dd>
+          </div>
+          <div id="filtered" hidden>
+            <dt>Filter</dt>
+            <dd></dd>
+          </div>
+        </dl>
       </header>
+      <div id="panel-control" class="maplibregl-ctrl maplibregl-ctrl-group">
+        <button type="button" id="panel" aria-controls="side">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M2 2.5h12v11H2zM3.5 4v8H9V4z" fill-rule="evenodd" />
+          </svg>
+        </button>
+      </div>
       <div id="tip" role="status" hidden></div>
       <p id="notice" role="status" hidden></p>
     </main>

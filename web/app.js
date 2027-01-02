@@ -1,6 +1,6 @@
 // Starts the page and connects its parts.
 
-import { Feed, clockTime, plural } from '/feed.js';
+import { Feed, clockTime } from '/feed.js';
 import { Filter } from '/filter.js';
 import { buildKey } from '/key.js';
 import { LiveMap } from '/live-map.js';
@@ -40,12 +40,14 @@ async function start() {
     nodes,
     loadSenders: () => api('senders'),
     changed: () => {
+      showFiltered(filter);
       map.focus = filter.keys;
       $('empty').textContent = filter.active ? 'No packets match yet.' : 'Waiting for packets…';
       playback.reload().catch(console.error);
       timeline.refresh();
     },
   });
+  startPanel(() => showFiltered(filter));
   const pick = (choice) => filter.toggle(choice);
   const feed = new Feed($('feed-list'), nodes, pick);
   const map = new LiveMap({
@@ -57,6 +59,7 @@ async function start() {
     now: serverNow,
     describe: (node) => describe(node, serverNow()),
     pick: (node) => pick({ node: node.key }),
+    control: $('panel-control'),
   });
   buildKey($('key'), () => {
     feed.refresh();
@@ -109,6 +112,7 @@ async function start() {
   listen(playback, () => {
     feed.refresh();
     filter.refresh();
+    showFiltered(filter);
   });
   await playback.goLive();
 
@@ -122,7 +126,7 @@ async function start() {
   requestAnimationFrame(frame);
   const everySecond = () => {
     showClock(playback);
-    showStats(feed, filter, playback.now(), serverNow());
+    showStats(feed, playback.now(), serverNow());
   };
   everySecond();
   setInterval(everySecond, 1000);
@@ -154,6 +158,37 @@ function listen(playback, renamedNode) {
   source.addEventListener('packet', ({ data }) => playback.receive(JSON.parse(data)));
 }
 
+const PANEL_HIDDEN = 'panel-hidden';
+
+function showPanel(shown) {
+  $('side').hidden = !shown;
+  $('panel').setAttribute('aria-expanded', shown);
+  for (const attribute of ['aria-label', 'title']) {
+    $('panel').setAttribute(attribute, shown ? 'Hide side panel' : 'Show side panel');
+  }
+}
+
+// Remembers the choice, where the browser allows it.
+function startPanel(changed) {
+  let hidden = false;
+  try {
+    hidden = localStorage.getItem(PANEL_HIDDEN) === 'true';
+  } catch (error) {
+    console.warn(error);
+  }
+  showPanel(!hidden);
+  $('panel').addEventListener('click', () => {
+    hidden = !hidden;
+    showPanel(!hidden);
+    changed();
+    try {
+      localStorage.setItem(PANEL_HIDDEN, hidden);
+    } catch (error) {
+      console.warn(error);
+    }
+  });
+}
+
 function describe(node, now) {
   const name = document.createElement('b');
   name.textContent = node.name ?? node.key.slice(0, 8);
@@ -179,11 +214,17 @@ function showClock(playback) {
   $('clock').replaceChildren(clockTime(time), day);
 }
 
-function showStats(feed, filter, shown, now) {
+// Says what is picked, while the panel that lists it is hidden.
+function showFiltered(filter) {
+  $('filtered').querySelector('dd').textContent = filter.summary;
+  $('filtered').hidden = !filter.active || !$('side').hidden;
+}
+
+function showStats(feed, shown, now) {
   const all = [...nodes.values()];
   const heard = all.filter((node) => now - node.heard_at < HOUR).length;
-  $('stats').textContent =
-    `${plural(feed.perMinute(shown), filter.active ? 'matching packet' : 'packet')} a minute, ${heard} of ${all.length} nodes this hour`;
+  $('per-minute').textContent = feed.perMinute(shown);
+  $('heard').textContent = `${heard} / ${all.length}`;
 }
 
 const tabs = [...$('tabs').children];

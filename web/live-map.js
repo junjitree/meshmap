@@ -33,8 +33,9 @@ const shapeOf = (role) => {
 };
 
 export class LiveMap {
-  // `pick` is called with a node that was pressed.
-  constructor({ container, canvas, tip, view, nodes, now, describe, pick }) {
+  // `pick` is called with a node that was pressed. `control` is an element to
+  // put below the zoom buttons.
+  constructor({ container, canvas, tip, view, nodes, now, describe, pick, control }) {
     Object.assign(this, { canvas, tip, nodes, now, describe });
     // The keys of the nodes to stand out, or null for all alike.
     this.focus = null;
@@ -59,6 +60,7 @@ export class LiveMap {
     });
     this.map.touchZoomRotate.disableRotation();
     this.map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+    this.map.addControl({ onAdd: () => control, onRemove: () => control.remove() }, 'top-right');
     // Drawing with the map keeps the overlay on it while it moves.
     this.map.on('render', () => this.draw());
     this.map.on('mousemove', (e) => this.point(e.point));

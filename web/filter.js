@@ -85,6 +85,11 @@ export class Filter {
     return node ? (this.nodes.get(node)?.name ?? node.slice(0, 8)) : `“${name}”`;
   }
 
+  // What is picked, in words.
+  get summary() {
+    return [...this.picks.values()].map((pick) => this.label(pick)).join(', ');
+  }
+
   refresh() {
     const chips = [...this.picks.values()].map((pick) => {
       const name = document.createElement('span');
