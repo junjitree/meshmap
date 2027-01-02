@@ -62,10 +62,7 @@ async function start() {
   const pick = (choice) => filter.toggle(choice);
   const feed = new Feed($('feed-list'), nodes, {
     pick,
-    replay: (packet) => {
-      map.replay(packet, () => feed.markReplayed(null));
-      feed.markReplayed(packet);
-    },
+    replay: (packet) => replay(packet),
   });
   const map = new LiveMap({
     container: 'map',
@@ -91,6 +88,22 @@ async function start() {
     feed.refresh();
     map.draw();
   });
+
+  const replay = (packet) => {
+    if (packet === feed.replayed) {
+      map.clear();
+      return;
+    }
+    const length = map.replay(packet, () => {
+      feed.markReplayed(null);
+      showReplay(null);
+    });
+    feed.markReplayed(packet);
+    showReplay(feed.titleOf(packet), length);
+  };
+  $('replay')
+    .querySelector('button')
+    .addEventListener('click', () => map.clear());
 
   const playback = new Playback({
     serverNow,
@@ -207,6 +220,17 @@ function showClock(playback) {
   const date = today ? '' : ` ${new Date(time).toLocaleDateString([], { day: 'numeric', month: 'short' })}`;
   day.textContent = (playback.live ? 'Live' : playback.paused ? 'Paused' : 'Replay') + date;
   $('clock').replaceChildren(clockTime(time), day);
+}
+
+// Says that the map shows one packet from the past, and how far along it is.
+function showReplay(title, length) {
+  document.body.classList.toggle('replaying', title !== null);
+  $('replay').hidden = title === null;
+  if (title === null) return;
+  $('replay').querySelector('span').textContent = title;
+  $('replay')
+    .querySelector('i')
+    .animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: length, fill: 'forwards' });
 }
 
 const OPTIONS_OPEN = 'filters-open';

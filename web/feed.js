@@ -20,7 +20,7 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 export class Feed {
   // `pick` is called with a node or name that was pressed, and `replay` with a
-  // packet to play again.
+  // packet to play again, or to stop.
   constructor(list, nodes, { pick, replay }) {
     Object.assign(this, { list, nodes, pick, replay });
     this.clear();
@@ -81,18 +81,27 @@ export class Feed {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'replay';
-    button.title = 'Play again';
-    button.setAttribute('aria-label', `Play ${TYPES[packet.type][0].toLowerCase()} again`);
-    button.append(icon('M4 2.5v11l9-5.5z'));
+    const playing = this.replayed === packet;
+    button.title = playing ? 'Stop' : 'Play again';
+    button.setAttribute('aria-label', `${button.title}: ${this.titleOf(packet)}`);
+    button.append(icon(playing ? 'M4 4h8v8H4z' : 'M4 2.5v11l9-5.5z'));
     button.addEventListener('click', () => this.replay(packet));
     return button;
   }
 
+  titleOf(packet) {
+    return `${TYPES[packet.type][0]}, ${clockTime(packet.time)}`;
+  }
+
   // Marks the row of the packet being played again, or none.
   markReplayed(packet) {
-    this.replayed?.row.classList.remove('replayed');
+    const before = this.replayed;
     this.replayed = packet;
-    packet?.row.classList.add('replayed');
+    for (const changed of [before, packet]) {
+      if (!changed) continue;
+      changed.row.classList.toggle('replayed', changed === packet);
+      this.render(changed);
+    }
   }
 
   summary({ best, observers }) {
@@ -105,7 +114,7 @@ export class Feed {
     // An advert's first hop is the sender, which relays nothing.
     const relays = best.done - (best.type === 'advert' && best.done ? 1 : 0);
     const parts = [];
-    if (best.route === 'direct') parts.push(plural(best.hops.length - best.done, 'hop') + ' to go');
+    if (best.route === 'direct') parts.push(`${best.hops.length - best.done} to go`);
     else if (best.route === 'trace') parts.push(`${best.done} of ${plural(best.hops.length, 'hop')}`);
     else parts.push(plural(relays, 'hop'));
     if (observers.size > 1) parts.push(`${observers.size} observers`);

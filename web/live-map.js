@@ -132,6 +132,7 @@ export class LiveMap {
   // Plays all copies of a packet again, in the order they were heard. Waits
   // between them are shortened alike if they take too long. Other packets and
   // nodes are not drawn meanwhile. `ended` is called after, or when something cuts it off.
+  // Returns how many milliseconds it takes.
   replay({ type, color, copies }, ended) {
     this.clear();
     const packet = { type, color };
@@ -143,6 +144,7 @@ export class LiveMap {
     const keys = new Set(copies.flatMap(({ hops }) => hops.map(({ key }) => key)));
     this.solo = { until: last + RING_MS, ended, keys };
     this.draw();
+    return this.solo.until - this.time;
   }
 
   endSolo() {

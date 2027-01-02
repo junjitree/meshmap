@@ -196,6 +196,52 @@ body.ready :is(#side, #bar, #notice, #panel svg, .maplibregl-ctrl-top-right, .ma
   color: var(--muted);
 }
 
+#replay {
+  position: absolute;
+  bottom: calc(var(--cover-bottom) + 48px);
+  left: calc((100% - var(--cover-right)) / 2);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow: hidden;
+  width: max-content;
+  max-width: calc(100% - var(--cover-right) - 16px);
+  padding: 8px 8px 10px 14px;
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  background: var(--panel);
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+#replay span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#replay b {
+  color: var(--accent);
+}
+#replay button {
+  min-height: 32px;
+}
+#replay i {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  background: var(--accent);
+  transform-origin: left;
+}
+/* The map is not live meanwhile, though the list goes on. */
+.replaying #live[aria-pressed='true'] {
+  border-color: var(--line);
+  background: none;
+  color: var(--muted);
+}
+.replaying #clock {
+  opacity: 0.5;
+}
+
 #notice {
   position: absolute;
   bottom: 12px;
