@@ -1,5 +1,6 @@
 // A piano note for every hop, made in the browser. Each hop of a packet is one
 // note higher than the last, starting from an octave picked for that packet.
+// Nodes reached by the same number of hops play a chord.
 
 // Steps of a pentatonic scale, in which any notes sound fine together.
 const SCALE = [0, 2, 4, 7, 9];
@@ -8,6 +9,9 @@ const LOWEST_HZ = 261.63;
 const OCTAVES = 3;
 // Long routes stay on the last note, as higher ones would get shrill.
 const HIGHEST = OCTAVES * SCALE.length;
+// Steps of the scale to add for each further node at the same hop. They are all
+// different notes, and the first few make the chord.
+const CHORD = [0, 2, 4, 1, 3];
 // High notes carry further, so each octave is played softer.
 const SOFTER = 0.8;
 
@@ -27,7 +31,7 @@ const LEVELS = [
   ['Sound high', 1],
 ];
 const ATTACK = 0.004;
-const MAX_NOTES = 16;
+const MAX_NOTES = 24;
 // Copies of a packet reach several nodes at once, which is one note, not many.
 const REPEAT_SECONDS = 0.06;
 
@@ -38,7 +42,8 @@ export class Sound {
     this.level = 0;
     this.playing = 0;
     this.last = new Map();
-    this.octaves = new WeakMap();
+    // For each packet, its octave and how many nodes each hop reached so far.
+    this.tunes = new WeakMap();
     this.label();
     button.addEventListener('click', () => this.next());
   }
@@ -78,10 +83,15 @@ export class Sound {
   // Plays the note for a packet's hop number `step`, from 0.
   hop(packet, step) {
     if (!this.level || this.context.state !== 'running' || this.playing >= MAX_NOTES) return;
-    if (!this.octaves.has(packet)) this.octaves.set(packet, Math.floor(Math.random() * OCTAVES));
-    const octave = this.octaves.get(packet);
+    if (!this.tunes.has(packet)) {
+      this.tunes.set(packet, { octave: Math.floor(Math.random() * OCTAVES), reached: new Map() });
+    }
+    const { octave, reached } = this.tunes.get(packet);
+    const branch = reached.get(step) ?? 0;
+    reached.set(step, branch + 1);
     const { seconds, gain } = TOUCH[packet.type] ?? SHORT;
-    const note = Math.min(octave * SCALE.length + step, HIGHEST);
+    let note = Math.min(octave * SCALE.length + step, HIGHEST) + CHORD[branch % CHORD.length];
+    if (note > HIGHEST) note -= SCALE.length;
     const now = this.context.currentTime;
     if (now - (this.last.get(note) ?? -Infinity) < REPEAT_SECONDS) return;
     this.last.set(note, now);
