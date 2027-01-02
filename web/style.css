@@ -566,23 +566,6 @@ body.ready :is(#side, #bar, #notice, #panel svg, .maplibregl-ctrl-top-right, .ma
 #speed {
   min-width: 52px;
 }
-/* One control with two halves, so that both choices can be seen. */
-#timing {
-  display: flex;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--ground);
-}
-#timing button {
-  border-color: transparent;
-  background: none;
-  color: var(--muted);
-}
-#timing button[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: var(--raised);
-  color: var(--ink);
-}
 #sound path + path {
   fill: none;
   stroke: currentColor;
@@ -704,14 +687,6 @@ body.stopped .when-playing {
   #ranges {
     order: 4;
     flex: 1;
-  }
-  #timing {
-    order: 5;
-  }
-  #timing button {
-    min-height: 42px;
-    padding: 0 8px;
-    font-size: 14px;
   }
   #ranges button {
     padding: 0;

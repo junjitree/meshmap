@@ -5,9 +5,8 @@ import { Filter } from '/filter.js';
 import { buildKey, buildRoles } from '/key.js';
 import { LiveMap } from '/live-map.js';
 import { Panel } from '/panel.js';
-import { FAN_OUT_MS, Playback } from '/playback.js';
+import { Playback } from '/playback.js';
 import { Sound } from '/sound.js';
-import { recall, remember } from '/storage.js';
 import { Timeline } from '/timeline.js';
 
 const MINUTE = 60 * 1000;
@@ -15,7 +14,6 @@ const HOUR = 60 * MINUTE;
 const BACK = 5 * MINUTE;
 // Animations speed up with a replay, but not past what can be followed.
 const MAX_ANIMATION_RATE = 4;
-const INSTANT = 'instant';
 
 const $ = (id) => document.getElementById(id);
 const nodes = new Map();
@@ -82,7 +80,6 @@ async function start() {
 
   const playback = new Playback({
     serverNow,
-    fanOut: recall(INSTANT) !== true,
     load: (query) => api(`packets?${query}${filter.query()}`),
     show: (reception) => {
       if (filter.matches(reception)) map.play(feed.add(reception), reception);
@@ -97,9 +94,7 @@ async function start() {
       notice('Could not load past packets.');
     },
     changed: () => {
-      const { live, paused, speed, fanOut } = playback;
-      $('fan-out').setAttribute('aria-pressed', fanOut);
-      $('instant').setAttribute('aria-pressed', !fanOut);
+      const { live, paused, speed } = playback;
       document.body.classList.toggle('stopped', paused);
       for (const attribute of ['aria-label', 'title']) $('pause').setAttribute(attribute, paused ? 'Play' : 'Pause');
       $('live').setAttribute('aria-pressed', live);
@@ -118,13 +113,6 @@ async function start() {
   $('back').addEventListener('click', () => playback.seek(playback.now() - BACK));
   $('pause').addEventListener('click', () => playback.togglePause());
   $('live').addEventListener('click', () => playback.goLive());
-  const setFanOut = (on) => {
-    if (on === playback.fanOut) return;
-    remember(INSTANT, !on);
-    playback.setFanOut(on).catch(console.error);
-  };
-  $('fan-out').addEventListener('click', () => setFanOut(true));
-  $('instant').addEventListener('click', () => setFanOut(false));
   $('speed').addEventListener('click', () => playback.nextSpeed());
   for (const button of $('ranges').children) {
     button.addEventListener('click', () => {
@@ -203,8 +191,7 @@ function showClock(playback) {
   const day = document.createElement('small');
   const today = new Date(time).toDateString() === new Date().toDateString();
   const date = today ? '' : ` ${new Date(time).toLocaleDateString([], { day: 'numeric', month: 'short' })}`;
-  const live = playback.fanOut ? `${FAN_OUT_MS / 1000} s behind` : 'Live';
-  day.textContent = (playback.live ? live : playback.paused ? 'Paused' : 'Replay') + date;
+  day.textContent = (playback.live ? 'Live' : playback.paused ? 'Paused' : 'Replay') + date;
   $('clock').replaceChildren(clockTime(time), day);
 }
 
