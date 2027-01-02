@@ -1,7 +1,7 @@
 // The map, and everything drawn over it: nodes, and packets crossing hops.
 
 import * as maplibregl from '/vendor/maplibre-gl-6.23.1/maplibre-gl.mjs';
-import { GAP_COLOR, QUIET_OPACITY, colorOf, isQuiet, marker, ringColor, roleColor } from '/key.js';
+import { GAP_COLOR, QUIET_OPACITY, colorOf, isHidden, isQuiet, marker, ringColor, roleColor } from '/key.js';
 
 const HOP_MS = 660;
 const FADE_MS = 420;
@@ -34,9 +34,9 @@ const shapeOf = (role) => {
 
 export class LiveMap {
   // `pick` is called with a node that was pressed. `control` is an element to
-  // put below the zoom buttons.
-  constructor({ container, canvas, tip, view, nodes, now, describe, pick, control }) {
-    Object.assign(this, { canvas, tip, nodes, now, describe });
+  // put below the zoom buttons. `cover` tells how much of the map is covered.
+  constructor({ container, canvas, tip, view, nodes, now, describe, pick, control, cover }) {
+    Object.assign(this, { canvas, tip, nodes, now, describe, cover });
     // The keys of the nodes to stand out, or null for all alike.
     this.focus = null;
     this.context = canvas.getContext('2d');
@@ -58,6 +58,7 @@ export class LiveMap {
       dragRotate: false,
       pitchWithRotate: false,
     });
+    this.pad();
     this.map.touchZoomRotate.disableRotation();
     this.map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
     this.map.addControl({ onAdd: () => control, onRemove: () => control.remove() }, 'top-right');
@@ -72,6 +73,12 @@ export class LiveMap {
     this.map.on('movestart', () => this.point(null));
     new ResizeObserver(() => this.resize()).observe(canvas);
     requestAnimationFrame((t) => this.frame(t));
+  }
+
+  // Centers the view in the part of the map that is not covered. Hiding the
+  // panel does not call this, as the map would move.
+  pad() {
+    this.map.setPadding({ top: 0, left: 0, ...this.cover() });
   }
 
   resize() {
@@ -164,7 +171,7 @@ export class LiveMap {
 
     const placed = new Map();
     for (const [key, node] of this.nodes) {
-      if (node.lat !== null) placed.set(key, this.place(node));
+      if (this.isShown(node)) placed.set(key, this.place(node));
     }
     const dots = this.drawHops(c);
     this.drawRings(c, placed);
@@ -245,6 +252,11 @@ export class LiveMap {
     c.globalAlpha = 1;
   }
 
+  // A picked node shows even when others of its kind are hidden.
+  isShown({ key, role, lat }) {
+    return lat !== null && (!isHidden(role) || Boolean(this.focus?.has(key)));
+  }
+
   // Whether a packet reached the node a moment ago.
   isHit(key) {
     return this.time - (this.hitAt.get(key) ?? -Infinity) < LABEL_MS;
@@ -298,7 +310,7 @@ export class LiveMap {
     let nearest = null;
     let best = PICK_PX;
     for (const node of at ? this.nodes.values() : []) {
-      if (node.lat === null) continue;
+      if (!this.isShown(node)) continue;
       const { x, y } = this.place(node);
       const distance = Math.hypot(x - at.x, y - at.y);
       if (distance < best) [nearest, best] = [{ node, x, y }, distance];
@@ -308,8 +320,9 @@ export class LiveMap {
     if (!nearest) return null;
     this.tip.replaceChildren(...this.describe(nearest.node));
     const { clientWidth, clientHeight } = this.canvas;
-    const left = Math.min(nearest.x + 14, clientWidth - this.tip.offsetWidth - 8);
-    const top = Math.min(nearest.y + 14, clientHeight - this.tip.offsetHeight - 8);
+    const { right, bottom } = this.cover();
+    const left = Math.min(nearest.x + 14, clientWidth - right - this.tip.offsetWidth - 8);
+    const top = Math.min(nearest.y + 14, clientHeight - bottom - this.tip.offsetHeight - 8);
     this.tip.style.transform = `translate(${left}px, ${top}px)`;
     return nearest.node;
   }

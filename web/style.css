@@ -33,7 +33,7 @@ body {
 
 body {
   display: grid;
-  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) 340px;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) 352px;
   grid-template-areas: 'stage side' 'bar bar';
   height: 100dvh;
   background: var(--ground);
@@ -75,14 +75,45 @@ button svg {
   outline-offset: 2px;
 }
 
-body:has(#side[hidden]) {
-  grid-template-columns: minmax(0, 1fr) 0;
+/* The panel covers part of the map, and slides away without moving it.
+   `panel.js` says how much is covered. */
+body {
+  --slide: 260ms cubic-bezier(0.3, 0, 0.2, 1);
+  --cover-right: 352px;
+  --cover-bottom: 0px;
+  overflow: clip;
+}
+body.ready :is(#side, #bar, #notice, #panel svg, .maplibregl-ctrl-top-right, .maplibregl-ctrl-bottom-right) {
+  transition:
+    transform var(--slide),
+    visibility var(--slide);
+}
+.maplibregl-ctrl-top-right {
+  transform: translateX(calc(-1 * var(--cover-right)));
+}
+.maplibregl-ctrl-bottom-right {
+  transform: translate(calc(-1 * var(--cover-right)), calc(-1 * var(--cover-bottom)));
+}
+#notice {
+  transform: translateY(calc(-1 * var(--cover-bottom)));
+}
+.panel-hidden #side {
+  visibility: hidden;
+  transform: translateX(calc(100% + 12px));
+}
+.panel-hidden #panel svg {
+  transform: rotate(180deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  body {
+    --slide: 0s;
+  }
 }
 
 /* Map */
 
 #stage {
-  grid-area: stage;
+  grid-area: 1 / 1 / 2 / -1;
   position: relative;
   /* Keeps the map's controls below the search results. */
   isolation: isolate;
@@ -196,6 +227,11 @@ body:has(#side[hidden]) {
 }
 #panel svg {
   margin: auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .maplibregl-ctrl button .maplibregl-ctrl-icon {
   filter: invert(1) brightness(1.4);
@@ -216,11 +252,14 @@ body:has(#side[hidden]) {
 
 #side {
   grid-area: side;
+  z-index: 2;
   display: flex;
   flex-direction: column;
   min-height: 0;
-  border-left: 1px solid var(--line);
-  background: var(--panel);
+  margin: 12px 12px 12px 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgb(32 36 41 / 0.92);
 }
 #tabs {
   display: flex;
@@ -455,6 +494,20 @@ body:has(#side[hidden]) {
   flex: none;
   align-self: center;
 }
+#key li label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-height: 30px;
+  cursor: pointer;
+}
+#key li input {
+  width: 18px;
+  height: 18px;
+  margin: 0 0 0 auto;
+  accent-color: var(--accent);
+}
 #key li b {
   color: var(--ink);
   font-weight: 500;
@@ -477,6 +530,7 @@ body:has(#side[hidden]) {
 
 #bar {
   grid-area: bar;
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: 14px;
@@ -562,15 +616,29 @@ body.stopped .when-playing {
     grid-template: minmax(0, 1fr) auto minmax(0, 38dvh) / minmax(0, 1fr);
     grid-template-areas: 'stage' 'bar' 'side';
   }
-  body:has(#side[hidden]) {
-    grid-template: minmax(0, 1fr) auto 0 / minmax(0, 1fr);
-    grid-template-areas: 'stage' 'bar' 'side';
+  #stage {
+    grid-area: 1 / 1 / -1 / -1;
   }
+  .panel-hidden #side,
+  .panel-hidden #bar {
+    transform: translateY(38dvh);
+  }
+  /* The panel slides down here, so the arrow points down. */
+  #panel svg {
+    transform: rotate(90deg);
+  }
+  .panel-hidden #panel svg {
+    transform: rotate(-90deg);
+  }
+  /* The time bar is a card too, as the map goes on behind both. */
   #side {
-    border-left: 0;
-    border-top: 1px solid var(--line);
+    margin: 0 8px 8px;
   }
   #bar {
+    margin: 0 8px 8px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: rgb(32 36 41 / 0.92);
     flex-wrap: wrap;
     gap: 8px;
     padding: 8px 12px;
@@ -589,7 +657,8 @@ body.stopped .when-playing {
   #clock {
     flex: 1;
   }
-  button {
+  button,
+  #key li label {
     min-height: 44px;
   }
   .maplibregl-ctrl-group button {

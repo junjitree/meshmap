@@ -87,7 +87,9 @@ const ASSETS: &[(&str, &str, &[u8])] = &[
     ("/filter.js", JS, include_bytes!("../web/filter.js")),
     ("/key.js", JS, include_bytes!("../web/key.js")),
     ("/live-map.js", JS, include_bytes!("../web/live-map.js")),
+    ("/panel.js", JS, include_bytes!("../web/panel.js")),
     ("/playback.js", JS, include_bytes!("../web/playback.js")),
+    ("/storage.js", JS, include_bytes!("../web/storage.js")),
     ("/timeline.js", JS, include_bytes!("../web/timeline.js")),
     (
         "/map-style.json",

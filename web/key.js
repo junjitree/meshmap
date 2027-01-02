@@ -1,5 +1,7 @@
 // What the colors and shapes mean, and the panel that explains them.
 
+import { recall, remember } from '/storage.js';
+
 export const TYPES = {
   advert: ['Advert', '#e5b568', 'a node announcing its name and role'],
   'group-text': ['Channel message', '#71c9fa', 'text on a shared channel'],
@@ -40,8 +42,12 @@ const SVG = 'http://www.w3.org/2000/svg';
 let next = 0;
 let byType = false;
 
+const HIDDEN = 'hidden-roles';
+const hidden = new Set(recall(HIDDEN) ?? []);
+
 export const nextColor = () => PALETTE[next++ % PALETTE.length];
 export const colorOf = (packet) => (byType ? TYPES[packet.type][1] : packet.color);
+export const isHidden = (role) => hidden.has(role);
 export const roleColor = (role) => ROLES[role][0];
 export const isQuiet = (role, age) => age >= ROLES[role][1];
 export const ringColor = (role) => (role === 'repeater' ? BRIGHT : FADED);
@@ -91,7 +97,7 @@ const line = (stroke, width, opacity, dash) =>
 
 function quote() {
   const sample = document.createElement('span');
-  sample.textContent = '“ ”';
+  sample.textContent = '“\u00a0”';
   return sample;
 }
 
@@ -103,6 +109,24 @@ function item(icon, name, detail) {
   text.append(label);
   if (detail) text.append(`, ${detail}`);
   li.append(icon, text);
+  return li;
+}
+
+// A kind of node, with a box to show or hide it on the map.
+function roleItem(role, onChange) {
+  const li = item(shape(role), ROLES[role][2]);
+  const label = document.createElement('label');
+  const box = document.createElement('input');
+  box.type = 'checkbox';
+  box.checked = !hidden.has(role);
+  box.addEventListener('change', () => {
+    if (box.checked) hidden.delete(role);
+    else hidden.add(role);
+    remember(HIDDEN, [...hidden]);
+    onChange();
+  });
+  label.append(...li.childNodes, box);
+  li.append(label);
   return li;
 }
 
@@ -145,27 +169,32 @@ function colorChoice(onChange) {
   return group;
 }
 
-export function buildKey(panel, onColorChange) {
+// `onChange` is called when the map has to be drawn in another way.
+export function buildKey(panel, onChange) {
   const heading = document.createElement('h2');
   heading.textContent = 'Color packets by';
   panel.append(
     heading,
-    colorChoice(onColorChange),
+    colorChoice(onChange),
     ...section('Lines', [
       item(line(PALETTE[0], 2, 1, 'none'), 'Solid', 'the path of a packet'),
       item(line(GAP_COLOR, 1.5, 0.8, '4 4'), 'Gray dashes', 'through a repeater that cannot be identified'),
       item(line(PALETTE[0], 2, 0.5, '5 5'), 'Faint dashes', 'the part of a trace still to come'),
     ]),
-    ...section('Nodes', [
-      ...Object.keys(ROLES)
-        .filter((role) => role !== 'unknown')
-        .map((role) => item(shape(role), ROLES[role][2])),
-      item(
-        shape('repeater', QUIET_OPACITY),
-        'Faded',
-        `not heard for ${ROLES.repeater[1] / HOUR} hours, or ${ROLES.companion[1] / HOUR} for a companion or sensor`,
-      ),
-    ]),
+    ...section(
+      'Nodes',
+      [
+        ...Object.keys(ROLES)
+          .filter((role) => role !== 'unknown')
+          .map((role) => roleItem(role, onChange)),
+        item(
+          shape('repeater', QUIET_OPACITY),
+          'Faded',
+          `not heard for ${ROLES.repeater[1] / HOUR} hours, or ${ROLES.companion[1] / HOUR} for a companion or sensor`,
+        ),
+      ],
+      'Untick a kind to hide it on the map. Packets still show.',
+    ),
     ...section('Names', [item(quote(), 'In quotes', 'who a message says it is from, which nothing proves')]),
     ...section(
       'Packet types',

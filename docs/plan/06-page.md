@@ -17,6 +17,9 @@ approved design and the charcoal look already in `corescope/`.
 - Public channel messages name their sender, for the people in `read_senders`
   only. The name is shown in quotes, as nothing proves it. The text is never
   stored or shown.
+- The packet list and key are a card over the map that slides away. The map is
+  drawn behind it at full size, so hiding it moves nothing.
+- Each kind of node can be hidden from the map, in the key.
 - Rewind bar with a traffic chart. Live and replayed packets use the same
   drawing code.
 - Works at phone width, and with reduced motion shows routes without animation.

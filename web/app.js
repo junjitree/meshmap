@@ -4,6 +4,7 @@ import { Feed, clockTime } from '/feed.js';
 import { Filter } from '/filter.js';
 import { buildKey } from '/key.js';
 import { LiveMap } from '/live-map.js';
+import { Panel } from '/panel.js';
 import { Playback } from '/playback.js';
 import { Timeline } from '/timeline.js';
 
@@ -40,14 +41,20 @@ async function start() {
     nodes,
     loadSenders: () => api('senders'),
     changed: () => {
-      showFiltered(filter);
+      showFiltered(filter, panel);
       map.focus = filter.keys;
       $('empty').textContent = filter.active ? 'No packets match yet.' : 'Waiting for packets…';
       playback.reload().catch(console.error);
       timeline.refresh();
     },
   });
-  startPanel(() => showFiltered(filter));
+  const panel = new Panel({
+    side: $('side'),
+    bar: $('bar'),
+    button: $('panel'),
+    changed: () => showFiltered(filter, panel),
+    turned: () => map.pad(),
+  });
   const pick = (choice) => filter.toggle(choice);
   const feed = new Feed($('feed-list'), nodes, pick);
   const map = new LiveMap({
@@ -60,6 +67,7 @@ async function start() {
     describe: (node) => describe(node, serverNow()),
     pick: (node) => pick({ node: node.key }),
     control: $('panel-control'),
+    cover: () => panel.cover,
   });
   buildKey($('key'), () => {
     feed.refresh();
@@ -112,7 +120,7 @@ async function start() {
   listen(playback, () => {
     feed.refresh();
     filter.refresh();
-    showFiltered(filter);
+    showFiltered(filter, panel);
   });
   await playback.goLive();
 
@@ -158,37 +166,6 @@ function listen(playback, renamedNode) {
   source.addEventListener('packet', ({ data }) => playback.receive(JSON.parse(data)));
 }
 
-const PANEL_HIDDEN = 'panel-hidden';
-
-function showPanel(shown) {
-  $('side').hidden = !shown;
-  $('panel').setAttribute('aria-expanded', shown);
-  for (const attribute of ['aria-label', 'title']) {
-    $('panel').setAttribute(attribute, shown ? 'Hide side panel' : 'Show side panel');
-  }
-}
-
-// Remembers the choice, where the browser allows it.
-function startPanel(changed) {
-  let hidden = false;
-  try {
-    hidden = localStorage.getItem(PANEL_HIDDEN) === 'true';
-  } catch (error) {
-    console.warn(error);
-  }
-  showPanel(!hidden);
-  $('panel').addEventListener('click', () => {
-    hidden = !hidden;
-    showPanel(!hidden);
-    changed();
-    try {
-      localStorage.setItem(PANEL_HIDDEN, hidden);
-    } catch (error) {
-      console.warn(error);
-    }
-  });
-}
-
 function describe(node, now) {
   const name = document.createElement('b');
   name.textContent = node.name ?? node.key.slice(0, 8);
@@ -215,9 +192,9 @@ function showClock(playback) {
 }
 
 // Says what is picked, while the panel that lists it is hidden.
-function showFiltered(filter) {
+function showFiltered(filter, panel) {
   $('filtered').querySelector('dd').textContent = filter.summary;
-  $('filtered').hidden = !filter.active || !$('side').hidden;
+  $('filtered').hidden = !filter.active || panel.shown;
 }
 
 function showStats(feed, shown, now) {
