@@ -16,7 +16,7 @@ const ROUTE_LINES = 2;
 const MORE_PADDING = 14;
 const ruler = document.createElement('canvas').getContext('2d');
 
-export const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 export class Feed {
   // `pick` is called with a node or name that was pressed.
